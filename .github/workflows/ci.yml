@@ -35,10 +35,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
 
-      # Khi đã commit package-lock.json, đổi thành `npm ci` và bật cache: npm ở bước trên.
       - name: Cài đặt
-        run: npm install
+        run: npm ci
 
       - name: Lint
         run: npm run lint
