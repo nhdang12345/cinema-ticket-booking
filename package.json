@@ -1,0 +1,21 @@
+{
+  "name": "cinema-ticket-booking",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "apps/*",
+    "services/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:web": "npm run dev -w apps/web",
+    "dev:api": "npm run dev -w services/api",
+    "dev:payment": "npm run dev -w services/payment",
+    "dev:notification": "npm run dev -w services/notification",
+    "test": "npm test --workspaces --if-present",
+    "lint": "npm run lint --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present"
+  }
+}

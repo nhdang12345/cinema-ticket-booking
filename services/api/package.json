@@ -1,0 +1,30 @@
+{
+  "name": "@cinema/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Service lõi: tài khoản, rạp, phim, suất chiếu, đặt vé",
+  "scripts": {
+    "dev": "node --watch --env-file=../../.env src/server.js",
+    "start": "node src/server.js",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "migrate": "knex migrate:latest",
+    "migrate:rollback": "knex migrate:rollback",
+    "seed": "knex seed:run"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "knex": "^3.1.0",
+    "pg": "^8.16.0",
+    "pino": "^9.7.0",
+    "pino-http": "^10.5.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "^3.2.0",
+    "supertest": "^7.1.0",
+    "vitest": "^3.2.0"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "@cinema/notification",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Service thông báo: gửi email xác thực và vé điện tử có mã QR",
+  "scripts": {
+    "dev": "node --watch --env-file=../../.env src/server.js",
+    "start": "node src/server.js",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "helmet": "^8.1.0",
+    "nodemailer": "^7.0.0",
+    "pino": "^9.7.0",
+    "pino-http": "^10.5.0",
+    "qrcode": "^1.5.4",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "supertest": "^7.1.0",
+    "vitest": "^3.2.0"
+  }
+}

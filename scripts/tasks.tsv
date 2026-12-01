@@ -1,0 +1,51 @@
+C1	TV1	1	common	Phân tích yêu cầu, viết user story cho 5 vai trò
+C2	TV2	1	common	Thiết kế ERD cho 3 CSDL (lõi, thanh toán, thông báo)
+C3	TV3	1	common	Hợp đồng API: danh sách endpoint, format lỗi chung, quy ước phân trang
+C4	TV4	1	devops	Khung monorepo, Docker Compose chạy được 4 service rỗng + Postgres + Mailpit
+C5	TV1	1	common	Quy ước Git, bật bảo vệ nhánh, mẫu PR
+C6	TV4	1	devops	CI tối thiểu: lint + test trên mỗi PR
+A1	TV1	2	backend	Migration users, roles, refresh_tokens, email_verifications + seed 5 tài khoản demo
+A2	TV1	2	backend	API đăng ký + gửi email xác thực + xác thực email
+A3	TV1	2	security	Đăng nhập: access token JWT 15 phút (kiểm iss, aud, exp, danh sách thuật toán)
+A4	TV1	2	security	Refresh token xoay vòng trong cookie HttpOnly, phát hiện dùng lại → thu hồi cả họ
+A5	TV1	3	backend	Đăng xuất, đăng xuất tất cả phiên, đổi mật khẩu, khóa tài khoản
+A6	TV1	2	security	Middleware authorize(roles) và scopeToCinema
+A7	TV1	2	security	Middleware bảo mật: helmet, CORS, kiểm Origin, rate limit, giới hạn body, xử lý lỗi
+A8	TV1	3	backend	API quản trị người dùng: danh sách, gán vai trò, gán rạp
+A9	TV1	3	frontend	FE: đăng nhập, đăng ký, xác thực email, hồ sơ, đổi mật khẩu
+A10	TV1	3	frontend	FE: AuthContext (token trong bộ nhớ), tự refresh khi 401, route guard theo vai trò
+A11	TV1	4	frontend	FE: trang admin quản lý người dùng
+A12	TV1	4	test	Test auth/users + toàn bộ bảng kiểm thử bảo mật mục 3.1 + E2E luồng 2
+B1	TV2	2	backend	Migration cinemas, rooms, seats, movies, genres, price_rules, combos, showtimes
+B2	TV2	2	backend	Seed dữ liệu mẫu: 3 cụm rạp, ~30 phim, ~500 suất chiếu
+B3	TV2	2	backend	CRUD cụm rạp, phòng chiếu, sơ đồ ghế
+B4	TV2	2	backend	CRUD phim, thể loại, bảng giá, combo; hàm tính giá thuần có unit test
+B5	TV2	3	backend	Lập suất chiếu: kiểm tra trùng phòng/giờ, máy trạng thái draft → on_sale → started → completed
+B6	TV2	3	backend	API tìm kiếm/lọc phim và suất chiếu, phân trang, sắp xếp theo danh sách trắng
+B7	TV2	4	backend	Hiệu năng CSDL: index, tránh N+1, statement_timeout, EXPLAIN ANALYZE trước/sau
+B8	TV2	3	frontend	FE: trang chủ, tìm kiếm + bộ lọc, lịch chiếu theo rạp/ngày
+B9	TV2	4	frontend	FE: trang chi tiết phim SSR + đo CSR vs SSR
+B10	TV2	3	frontend	FE: trang admin quản lý rạp, phòng + sơ đồ ghế, phim, bảng giá, suất chiếu
+B11	TV2	4	test	Test catalog/showtimes + E2E luồng 1 và luồng 5
+D1	TV3	2	backend	OpenAPI 3.1 sinh từ zod, Swagger UI, Redocly lint trong CI
+D2	TV3	2	backend	Service thông báo: gửi email (Nodemailer → Mailpit), email xác thực, vé QR
+D3	TV3	2	backend	Service thanh toán giả lập: tạo giao dịch, trang thanh toán giả, gọi webhook
+D4	TV3	3	security	Webhook ký HMAC + idempotency; token giữa các service ký Ed25519
+D5	TV3	3	backend	Giữ ghế tạm, chống đặt trùng (transaction, FOR UPDATE), ghế giữ tự hết hạn
+D6	TV3	3	backend	Tạo đơn đặt vé (ghế + combo), khách vãng lai, mã đặt chỗ, xử lý webhook → gửi vé
+D7	TV3	3	backend	Tra cứu/hủy vé bằng mã đặt chỗ, lịch sử đặt vé, soát vé (check-in)
+D8	TV3	3	frontend	FE: chọn ghế (useReducer), combo, thông tin khách, thanh toán, nhận vé
+D9	TV3	4	frontend	FE: tra cứu vé, lịch sử vé, trang soát vé của nhân viên
+D10	TV3	4	test	Test bookings/payment/notification, component test SeatMap, E2E luồng 3 và 4
+E1	TV4	2	frontend	Khung SPA: React Router Data Router, lazy route, TanStack Query, API client
+E2	TV4	2	frontend	Giao diện chung: Tailwind + shadcn/ui, layout, toast, hộp thoại xác nhận, trang lỗi
+E3	TV4	2	frontend	Component dùng chung: DataTable, form field có label + lỗi, hàm định dạng Intl
+E4	TV4	3	backend	API thống kê, báo cáo (doanh thu, số vé, tỉ lệ lấp đầy)
+E5	TV4	3	frontend	FE: dashboard Recharts cho admin và quản lý rạp
+E6	TV4	3	devops	Docker hoàn chỉnh: tự chạy migration + seed
+E7	TV4	2	devops	Kiểm tra env khi khởi động, /health, log pino có request id, nén response
+E8	TV4	4	devops	CI đầy đủ: coverage, npm audit, Redocly, E2E Playwright trên Docker Compose
+E9	TV4	4	devops	Deploy: SPA lên Vercel, 3 service + PostgreSQL lên Render
+E10	TV4	4	frontend	Hiệu năng FE: bundle ≤ 250 KB gzip, ảnh lazy, Lighthouse ≥ 80
+E11	TV4	4	test	Thiết lập Playwright (fixture, reset CSDL), kiểm tra trợ năng, autocannon
+R1	TV1	5	docs	Báo cáo PDF + video demo
