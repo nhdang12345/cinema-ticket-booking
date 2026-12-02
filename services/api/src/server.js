@@ -1,9 +1,31 @@
 import { loadConfig } from './config.js';
 import { createApp, logger } from './app.js';
+import { createDb } from './db.js';
 
 const config = loadConfig();
-const app = createApp({ serviceName: 'api' });
+const db = createDb(config.NODE_ENV);
 
-app.listen(config.PORT, () => {
+const app = createApp({
+  serviceName: 'api',
+  readinessCheck: () => db.raw('select 1'),
+  routes: [
+    // Gắn router nghiệp vụ tại đây, ví dụ:
+    // ['/movies', moviesRouter],
+  ],
+});
+
+const server = app.listen(config.PORT, () => {
   logger.info(`api đang chạy tại cổng ${config.PORT}`);
 });
+
+// Tắt êm: ngừng nhận request mới, xử lý nốt request đang chạy rồi đóng CSDL
+function shutdown(signal) {
+  logger.info(`Nhận ${signal}, đang tắt service...`);
+  server.close(async () => {
+    await db.destroy();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
