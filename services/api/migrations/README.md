@@ -1,6 +1,6 @@
 # Catalog migration TV2
 
-`20261204000100_create_catalog.js` tạo 11 bảng theo [thiết kế logic](../../../docs/tv2-database-logical.md):
+`20261204000100_create_catalog.js` tạo 11 bảng theo thiết kế TV2. [Thiết kế CSDL](../../../docs/tv2/database.md)
 
 - cinemas, genres, movies, combos.
 - rooms, movie_genres, price_rules.
@@ -11,4 +11,4 @@ Migration không tham chiếu user/booking của thành viên khác. Có 11 PK, 
 
 PK/FK/CHECK/NOT NULL thuộc B1. Điều kiện active, giới hạn số bản ghi con, khóa sửa sơ đồ, chuyển trạng thái và chống trùng lịch cần service thực hiện ở B3–B5; việc có bảng không đồng nghĩa các API đã sẵn sàng.
 
-Bộ test DB kiểm tra migration, constraint, index và rollback/re-apply trong schema tạm trên `cinema_test`. [Hướng dẫn M1](../../../docs/tv2-m1-run.md)
+Bộ test DB kiểm tra migration, constraint, index và rollback/re-apply trong schema tạm trên `cinema_test`. [Hướng dẫn chạy TV2](../../../docs/tv2/runbook.md)

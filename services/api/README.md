@@ -12,7 +12,7 @@ npm.cmd run test:db -w services/api
 npm.cmd run migrate -w services/api -- --env development
 ```
 
-Khởi động PostgreSQL, chạy test, rồi áp dụng migration vào CSDL dev. Test mặc định chạy kiểm tra cấu hình và health. `test:db` cần PostgreSQL và `DATABASE_URL_TEST` trỏ tới `cinema_test`. [Hướng dẫn M1](../../docs/tv2-m1-run.md)
+Khởi động PostgreSQL, chạy test, rồi áp dụng migration vào CSDL dev. Test mặc định chạy kiểm tra cấu hình và health. `test:db` cần PostgreSQL và `DATABASE_URL_TEST` trỏ tới `cinema_test`. [Hướng dẫn chạy TV2](../../docs/tv2/runbook.md)
 
 ## CSDL catalog
 
