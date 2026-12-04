@@ -12,3 +12,5 @@ Migration không tham chiếu user/booking của thành viên khác. Có 11 PK, 
 PK/FK/CHECK/NOT NULL thuộc B1. Điều kiện active, giới hạn số bản ghi con, khóa sửa sơ đồ, chuyển trạng thái và chống trùng lịch cần service thực hiện ở B3–B5; việc có bảng không đồng nghĩa các API đã sẵn sàng.
 
 Bộ test DB kiểm tra migration, constraint, index và rollback/re-apply trong schema tạm trên `cinema_test`. [Hướng dẫn chạy TV2](../../../docs/tv2/runbook.md)
+
+`seeds/001_catalog_demo.js` nạp bộ demo trong một transaction khi toàn bộ catalog trống. Test PostgreSQL kiểm tra chạy lại, nạp đồng thời và rollback khi seed gặp lỗi.
