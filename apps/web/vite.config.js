@@ -11,4 +11,8 @@ export default defineConfig({
     alias: { '@': path.resolve(import.meta.dirname, './src') },
   },
   server: { port: 5173 },
+  test: {
+    environment: 'jsdom',
+    setupFiles: ['./test/setup.js'],
+  },
 });
