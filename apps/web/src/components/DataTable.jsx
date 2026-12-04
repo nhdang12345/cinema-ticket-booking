@@ -16,13 +16,13 @@ import {
  * sort:    { key, dir: 'asc' | 'desc' } | undefined
  *
  * Ví dụ dùng cùng useTableParams + TanStack Query:
- *   const table = useTableParams({ defaultSort: { key: 'createdAt', dir: 'desc' } });
+ *   const table = useTableParams({ defaultSort: { key: 'releaseDate', dir: 'desc' } });
  *   const { data, isPending } = useQuery({
  *     queryKey: queryKeys.movies.list(table.query),
  *     queryFn: () => api.get('/movies', { query: table.query }),
  *     placeholderData: keepPreviousData,
  *   });
- *   <DataTable columns={columns} rows={data?.items ?? []} total={data?.total ?? 0}
+ *   <DataTable columns={columns} rows={data?.data ?? []} total={data?.pagination?.total ?? 0}
  *     page={table.page} pageSize={table.pageSize} sort={table.sort}
  *     onSortChange={table.setSort} onPageChange={table.setPage} isLoading={isPending} />
  */
