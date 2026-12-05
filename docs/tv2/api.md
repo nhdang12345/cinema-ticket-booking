@@ -1,0 +1,77 @@
+# Hợp đồng API TV2
+
+Đề xuất cho B3–B6. TV1 xác nhận auth và phạm vi rạp. TV3 xác nhận envelope, OpenAPI và điểm tích hợp booking. [JSON mẫu](api-examples.json) · [Thiết kế CSDL](database.md)
+
+## Quy ước
+
+- Dùng `VITE_API_URL` và các path dưới đây. ID là chuỗi UUID, field JSON dùng camelCase. Thời điểm request có `Z` hoặc offset, response dùng UTC ISO 8601. Ngày và giờ lọc theo `Asia/Ho_Chi_Minh`.
+- Format `2D/3D/IMAX`, loại ghế `standard/vip/double`, trạng thái suất `draft/on_sale/started/completed`. Đơn giá là số nguyên dương VND trong miền integer PostgreSQL.
+- Chi tiết và ghi trả `{ data }`. Danh sách trả `{ data: [], pagination: { page, pageSize, total, totalPages } }`. Trang vượt cuối trả mảng rỗng. Khi không có kết quả, `totalPages = 0`.
+- POST trả 201 với DTO chi tiết. PATCH và PUT trả 200 với DTO sau cập nhật. DELETE trả 204. Các response nghiệp vụ có `x-request-id`.
+- Lỗi có dạng `{ error: { code, message } }`. 400 `VALIDATION_ERROR` cho dữ liệu sai hoặc field lạ. 401 cho thiếu/sai token, 403 `FORBIDDEN` cho sai vai trò, 404 `NOT_FOUND` cho tài nguyên thiếu hoặc ngoài phạm vi. Mã 409 theo nghiệp vụ gồm `SHOWTIME_OVERLAP`, `RESOURCE_IN_USE`, `INVALID_SHOWTIME_TRANSITION`, `PRICE_RULE_MISSING`, `SEAT_MAP_LOCKED`, `DUPLICATE_RESOURCE`. 413/429 do middleware, 500/503 che lỗi nội bộ.
+
+## Route public
+
+Tất cả dùng GET. Phim, rạp và combo public dùng dữ liệu active. Suất danh sách là `on_sale` và chưa đến giờ bắt đầu. Chi tiết và sơ đồ cũng dùng được với suất `started/completed`. Cả hai yêu cầu rạp/phòng/phim còn active.
+
+| Path | Field của tài nguyên |
+| --- | --- |
+| `/cinemas`, `/cinemas/:id` | `id, name, city, address` |
+| `/genres` | `id, name` |
+| `/movies` | `id, title, posterUrl, durationMinutes, releaseDate, genres` |
+| `/movies/:id` | Phim danh sách + `synopsis, trailerUrl` |
+| `/showtimes` | `id, movieId, roomId, cinemaId, format, startsAt, endsAt, status, movie, cinema, room` |
+| `/showtimes/:id` | Suất danh sách + `seatPrices` |
+| `/showtimes/:id/seat-map` | `roomId, seats` |
+| `/combos` | `id, name, description, imageUrl, price` |
+
+`genres[]` có `id, name`. Suất lồng `movie: { id, title, durationMinutes }` với thời lượng tính từ lịch, `cinema` theo DTO rạp và `room: { id, name }`. `seatPrices[]` có `seatType, amount`. `seats[]` có `id, roomId, label, rowIndex, columnIndex, seatType, capacity`. Mảng rỗng giữ dạng `[]`. `trailerUrl` có thể null.
+
+## Route quản trị
+
+Các collection có GET/POST và GET/PATCH/DELETE `/:id`. Dùng bearer token. Admin có đủ quyền. Manager chỉ CRUD suất của rạp mình và GET phòng thuộc rạp đó.
+
+| Collection | Body POST bắt buộc |
+| --- | --- |
+| `/admin/cinemas` | `name, city, address` |
+| `/admin/rooms` | `cinemaId, name, formats` |
+| `/admin/genres` | `name` |
+| `/admin/movies` | `title, synopsis, durationMinutes, releaseDate, posterUrl, genreIds` |
+| `/admin/price-rules` | `cinemaId, format, seatType, amount` |
+| `/admin/combos` | `name, description, imageUrl, price` |
+| `/admin/showtimes` | `movieId, roomId, format, startsAt` |
+
+DTO cinema/movie/combo dùng shape chi tiết public và thêm `isActive`. DTO room/price rule thêm `id, isActive` vào field tạo. Genre giữ `id, name`. Suất dùng DTO public tương ứng, gồm draft với `seatPrices: []` khi đọc chi tiết.
+
+- `GET /admin/rooms/:id/seat-map` trả sơ đồ. `PUT` cùng path thay toàn bộ `{ seats: [{ label, rowIndex, columnIndex, seatType }] }` và trả sơ đồ mới. Admin thực hiện cả hai.
+- `PATCH /admin/showtimes/:id/status` nhận `{ status }`, trả chi tiết suất. Admin hoặc manager đúng rạp có thể kích hoạt bước hợp lệ. Gửi lại trạng thái hiện tại trả 200 và giữ snapshot.
+- POST có `isActive: true` mặc định cho rạp/phòng/phim/giá/combo, và `trailerUrl: null` cho phim. PATCH yêu cầu ít nhất một field, giữ giá trị bị bỏ qua và thay toàn bộ `formats` hoặc `genreIds` nếu có gửi. Cấm đổi rạp của phòng. Server cấp ID và tính `endsAt`, `cinemaId` của suất, `capacity` của ghế.
+- Trim chuỗi và yêu cầu giá trị khác rỗng. Giới hạn tên rạp/thành phố/combo 100, phòng/thể loại 80, phim 200, nhãn ghế 20, địa chỉ 300, synopsis 5.000, mô tả combo 1.000. URL HTTP/HTTPS tối đa 2.048 ký tự. `durationMinutes` nguyên dương. `releaseDate` là ngày hợp lệ dạng `YYYY-MM-DD`. `genreIds` có 1–10 UUID và `formats` có 1–3 giá trị, đều không trùng. Sơ đồ tối đa 500 đơn vị, hàng/cột 0–49. Khoảng trống không có record. Phòng trống chưa thể mở bán.
+- Xóa suất chỉ khi draft. FK tới lịch, booking hoặc vé chặn xóa. Có thể gỡ liên kết thể loại của phim chưa có suất hoặc ghế con của phòng chưa có suất trong transaction. Tắt rạp/phòng/phim bị chặn khi còn suất `on_sale/started`. Chặn sửa thời lượng khi còn suất chưa hoàn thành. Giữ mọi cặp phòng–format còn được suất tham chiếu.
+
+## Filter và phân trang
+
+`page` và `pageSize` mặc định 1 và 20. Cả hai là số nguyên dương, `pageSize` tối đa 100. Dùng `sort=<field>:<asc|desc>` theo bảng và thêm `id asc` để ổn định thứ tự. Query lặp hoặc ngoài schema trả 400. `isActive` nhận `true/false`.
+
+| Path | Filter | Sort mặc định và các field khác |
+| --- | --- | --- |
+| `/cinemas` | `city` | `name:asc` |
+| `/genres`, `/admin/genres` | — | `name:asc` |
+| `/movies` | `q, genreId, cinemaId, date, format, timeFrom, timeTo` | `releaseDate:desc`, `title` |
+| `/showtimes` | `movieId, cinemaId, date, format, timeFrom, timeTo` | `startsAt:asc` |
+| `/combos` | — | `name:asc`, `price` |
+| `/admin/cinemas` | `city, isActive` | `name:asc` |
+| `/admin/rooms` | `cinemaId, isActive` | `name:asc` |
+| `/admin/movies` | `q, genreId, isActive` | `releaseDate:desc`, `title` |
+| `/admin/showtimes` | Filter suất public + `roomId, status` | `startsAt:asc` |
+| `/admin/price-rules` | `cinemaId, format, seatType, isActive` | `amount:asc` |
+| `/admin/combos` | `isActive` | `name:asc`, `price` |
+
+`q` trim, tối đa 100 ký tự, tìm chuỗi con không phân biệt hoa thường và coi `%`, `_` là ký tự thường. Autocomplete dùng `/movies?q=...&pageSize=8`. `date` lọc từ 00:00 địa phương đến trước 00:00 ngày kế tiếp. `timeFrom/timeTo` dùng `HH:mm`, gửi theo cặp cùng `date`, lấy đầu và bỏ cuối, với `timeFrom < timeTo`. Filter phim theo suất phải đồng thời khớp một suất đang bán.
+
+## Phối hợp
+
+- **TV1** cung cấp middleware xác thực và `req.auth = { userId, role, cinemaId }` dự kiến. Xác thực và phân quyền trước truy vấn. Suy rạp từ phòng trong DB, kiểm tra cả phòng cũ/mới khi đổi lịch. Manager thấy 404 nếu truy cập tài nguyên ngoài rạp.
+- **TV3** sở hữu trạng thái ghế theo cặp suất–ghế. Ghép `seat-map` của TV2 với trạng thái TV3 bằng seat ID. Trong core, TV3 truyền transaction vào `getBookableShowtime({ showtimeId, trx, now })` (khóa chia sẻ suất), `getActiveCombos({ comboIds, trx })` và dùng hàm thuần `calculateSeatSubtotal({ seatTypes, seatPrices })`. Booking khóa suất trước dữ liệu giữ ghế và kiểm tra lại giờ. TV3 ghi snapshot giá của đơn. TV4 dùng snapshot khi báo cáo doanh thu.
+- **Frontend** dùng `table.query` và đọc danh sách từ `data`, tổng từ `pagination.total`. Tách cache public/admin và sơ đồ tĩnh/trạng thái ghế. Khi mở bán, invalidate lịch công khai. Màn hình `/admin/cinemas` dùng API rạp/phòng, `/admin/pricing` dùng API giá/combo. SSR trang chia sẻ dùng chi tiết phim.
+- **OpenAPI** dùng schema Zod và ví dụ của TV2 qua generator chung của TV3. Đổi DTO/route cập nhật hợp đồng, schema và nơi gọi cùng đợt.
