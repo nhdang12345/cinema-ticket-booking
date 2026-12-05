@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import knex from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import knexConfig from '../../knexfile.js';
+import { resetCatalog, seed } from '../../seeds/001_catalog_demo.js';
 
 const schema = `tv2_b1_${randomUUID().replaceAll('-', '')}`;
 const tables = [
@@ -254,5 +255,137 @@ describe('catalog migration on PostgreSQL', () => {
       const price = await trx('showtime_prices').where({ showtime_id: ids.showtime }).first();
       expect(price.amount).toBe(100000);
     });
+  });
+});
+
+describe('catalog demo seed on PostgreSQL', () => {
+  it('nạp dữ liệu demo đúng quy mô và liên kết FK', async () => {
+    const trx = await db.transaction();
+    try {
+      await seed(trx);
+      for (const [table, expected] of Object.entries({
+        cinemas: 3, genres: 8, movies: 30, combos: 6, rooms: 6,
+        movie_genres: 60, price_rules: 27, room_formats: 12, seats: 480, showtimes: 500,
+      })) {
+        const [row] = await trx(table).count('* AS total');
+        expect(Number(row.total)).toBe(expected);
+      }
+      const [published] = await trx('showtimes').whereNot('status', 'draft').count('* AS total');
+      const [prices] = await trx('showtime_prices').count('* AS total');
+      expect(Number(prices.total)).toBe(Number(published.total) * 3);
+    } finally {
+      await trx.rollback();
+    }
+  });
+
+  it('chạy lại không đổi số dòng, ngày suất hoặc dữ liệu đã sửa', async () => {
+    const trx = await db.transaction();
+    try {
+      await seed(trx);
+      const first = await trx('movies').first();
+      const shows = await trx('showtimes').select('id', 'starts_at').orderBy('id');
+      await trx('movies').where({ id: first.id }).update({ title: 'Edited by user' });
+      await seed(trx);
+      expect((await trx('movies').where({ id: first.id }).first()).title).toBe('Edited by user');
+      expect(await trx('showtimes').select('id', 'starts_at').orderBy('id')).toEqual(shows);
+      const [count] = await trx('movies').count('* AS total');
+      expect(Number(count.total)).toBe(30);
+    } finally {
+      await trx.rollback();
+    }
+  });
+
+  it('catalog đã có dữ liệu thủ công thì bỏ qua toàn bộ seed', async () => {
+    const trx = await db.transaction();
+    try {
+      await trx('genres').insert({ id: randomUUID(), name: 'Manual genre' });
+      await seed(trx);
+      const [genres] = await trx('genres').count('* AS total');
+      const [cinemas] = await trx('cinemas').count('* AS total');
+      expect(Number(genres.total)).toBe(1);
+      expect(Number(cinemas.total)).toBe(0);
+    } finally {
+      await trx.rollback();
+    }
+  });
+
+  it('nạp lỗi giữa chừng thì rollback, không để lại catalog nửa bộ', async () => {
+    const trx = await db.transaction();
+    try {
+      await trx.schema.alterTable('movies', (table) => {
+        table.check('duration_minutes < 0', [], 'seed_failure_check');
+      });
+      await expect(seed(trx)).rejects.toHaveProperty('code', '23514');
+      const [row] = await trx('cinemas').count('* AS total');
+      expect(Number(row.total)).toBe(0);
+    } finally {
+      await trx.rollback();
+    }
+  });
+
+  it('hai tiến trình nạp đồng thời chỉ tạo một bộ dữ liệu', async () => {
+    try {
+      const results = await Promise.allSettled([seed(db), seed(db)]);
+      expect(results.map((result) => result.status)).toEqual(['fulfilled', 'fulfilled']);
+      const [cinemas] = await db('cinemas').count('* AS total');
+      const [shows] = await db('showtimes').count('* AS total');
+      expect(Number(cinemas.total)).toBe(3);
+      expect(Number(shows.total)).toBe(500);
+    } finally {
+      // Chỉ dọn dữ liệu trong schema tạm đã được kiểm tra ở beforeAll.
+      await db.transaction(async (trx) => {
+        for (const table of [...tables].reverse()) await trx(table).del();
+      });
+    }
+  }, 30000);
+});
+
+describe('catalog reset on PostgreSQL', () => {
+  const referenceTime = new Date('2030-01-10T05:30:00Z');
+
+  it('khôi phục catalog theo cùng mốc giờ và dọn bản ghi phụ thuộc', async () => {
+    const trx = await db.transaction();
+    try {
+      await resetCatalog(trx, referenceTime);
+      const movie = await trx('movies').orderBy('id').first();
+      const showtimes = await trx('showtimes').orderBy('id');
+      const migrations = await trx('knex_migrations').orderBy('id');
+      await trx.schema.createTable('e2e_booking_fixture', (table) => {
+        table.increments('id');
+        table.uuid('movie_id').references('id').inTable('movies');
+      });
+      await trx('e2e_booking_fixture').insert({ movie_id: movie.id });
+      await trx('movies').where({ id: movie.id }).update({ title: 'Edited during E2E' });
+      await trx('genres').insert({ id: randomUUID(), name: 'Created during E2E' });
+
+      await resetCatalog(trx, referenceTime);
+
+      expect(await trx('movies').where({ id: movie.id }).first()).toEqual(movie);
+      expect(movie.created_at).toEqual(referenceTime);
+      expect(await trx('showtimes').orderBy('id')).toEqual(showtimes);
+      expect(await trx('genres').where({ name: 'Created during E2E' }).first()).toBeUndefined();
+      expect(await trx('e2e_booking_fixture')).toEqual([]);
+      const [booking] = await trx('e2e_booking_fixture').insert({ movie_id: movie.id }).returning('id');
+      expect(booking.id).toBe(1);
+      expect(await trx('knex_migrations').orderBy('id')).toEqual(migrations);
+    } finally {
+      await trx.rollback();
+    }
+  });
+
+  it('khôi phục dữ liệu cũ nếu seed thất bại sau khi xóa', async () => {
+    const trx = await db.transaction();
+    try {
+      const genre = { id: randomUUID(), name: 'Previous data' };
+      await trx('genres').insert(genre);
+      await trx.schema.alterTable('movies', (table) => {
+        table.check('duration_minutes < 0', [], 'reset_failure_check');
+      });
+
+      await expect(resetCatalog(trx, referenceTime)).rejects.toHaveProperty('code', '23514');
+      expect(await trx('genres').select('id', 'name')).toEqual([genre]);
+    } finally {
+      await trx.rollback();
+    }
   });
 });

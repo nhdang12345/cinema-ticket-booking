@@ -13,7 +13,8 @@
     "migrate": "knex migrate:latest",
     "migrate:status": "knex migrate:list",
     "migrate:rollback": "knex migrate:rollback",
-    "seed": "knex seed:run"
+    "seed": "knex seed:run",
+    "seed:reset": "node scripts/reset-catalog.js"
   },
   "dependencies": {
     "compression": "^1.8.2",
