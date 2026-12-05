@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import knex from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import knexConfig from '../../knexfile.js';
-import { seed } from '../../seeds/001_catalog_demo.js';
+import { resetCatalog, seed } from '../../seeds/001_catalog_demo.js';
 
 const schema = `tv2_b1_${randomUUID().replaceAll('-', '')}`;
 const tables = [
@@ -338,4 +338,54 @@ describe('catalog demo seed on PostgreSQL', () => {
       });
     }
   }, 30000);
+});
+
+describe('catalog reset on PostgreSQL', () => {
+  const referenceTime = new Date('2030-01-10T05:30:00Z');
+
+  it('khôi phục catalog theo cùng mốc giờ và dọn bản ghi phụ thuộc', async () => {
+    const trx = await db.transaction();
+    try {
+      await resetCatalog(trx, referenceTime);
+      const movie = await trx('movies').orderBy('id').first();
+      const showtimes = await trx('showtimes').orderBy('id');
+      const migrations = await trx('knex_migrations').orderBy('id');
+      await trx.schema.createTable('e2e_booking_fixture', (table) => {
+        table.increments('id');
+        table.uuid('movie_id').references('id').inTable('movies');
+      });
+      await trx('e2e_booking_fixture').insert({ movie_id: movie.id });
+      await trx('movies').where({ id: movie.id }).update({ title: 'Edited during E2E' });
+      await trx('genres').insert({ id: randomUUID(), name: 'Created during E2E' });
+
+      await resetCatalog(trx, referenceTime);
+
+      expect(await trx('movies').where({ id: movie.id }).first()).toEqual(movie);
+      expect(movie.created_at).toEqual(referenceTime);
+      expect(await trx('showtimes').orderBy('id')).toEqual(showtimes);
+      expect(await trx('genres').where({ name: 'Created during E2E' }).first()).toBeUndefined();
+      expect(await trx('e2e_booking_fixture')).toEqual([]);
+      const [booking] = await trx('e2e_booking_fixture').insert({ movie_id: movie.id }).returning('id');
+      expect(booking.id).toBe(1);
+      expect(await trx('knex_migrations').orderBy('id')).toEqual(migrations);
+    } finally {
+      await trx.rollback();
+    }
+  });
+
+  it('khôi phục dữ liệu cũ nếu seed thất bại sau khi xóa', async () => {
+    const trx = await db.transaction();
+    try {
+      const genre = { id: randomUUID(), name: 'Previous data' };
+      await trx('genres').insert(genre);
+      await trx.schema.alterTable('movies', (table) => {
+        table.check('duration_minutes < 0', [], 'reset_failure_check');
+      });
+
+      await expect(resetCatalog(trx, referenceTime)).rejects.toHaveProperty('code', '23514');
+      expect(await trx('genres').select('id', 'name')).toEqual([genre]);
+    } finally {
+      await trx.rollback();
+    }
+  });
 });

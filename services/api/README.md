@@ -21,7 +21,18 @@ B1 tạo 11 bảng và 21 index. Mỗi connection có `statement_timeout` 5 giâ
 
 B2 nạp dữ liệu demo gồm 3 rạp, 30 phim và 500 suất khi catalog trống. Chạy lại seed giữ nguyên dữ liệu đã có.
 
-Test DB chỉ tạo/xóa schema tạm tv2_b1_... trong cinema_test, không reset public hoặc database dev. Không tự chạy migrate:rollback trên dữ liệu dev để thử migration; bộ test lifecycle làm việc đó trong schema tạm.
+Test DB tạo schema tạm riêng trong `cinema_test`.
+
+### Reset catalog trước khi chạy Playwright
+
+Đặt `DATABASE_URL_TEST` trỏ tới CSDL `cinema_test` dành riêng cho E2E. Chạy service API của bộ test với `NODE_ENV=test` để dùng cùng CSDL. Từ gốc repo, chạy trước khi bắt đầu suite.
+
+```powershell
+npm.cmd run migrate -w services/api -- --env test
+npm.cmd run seed:reset -w services/api
+```
+
+Lệnh xóa catalog và các dòng ở bảng có khóa ngoại phụ thuộc, rồi nạp lại seed trong một transaction. Lệnh từ chối `NODE_ENV=production`. Mặc định seed lấy giờ PostgreSQL để có suất tương lai. Nếu suite cố định đồng hồ, truyền cùng mốc ISO 8601, ví dụ `npm.cmd run seed:reset -w services/api -- 2030-01-10T05:30:00Z`.
 
 ## Endpoint
 

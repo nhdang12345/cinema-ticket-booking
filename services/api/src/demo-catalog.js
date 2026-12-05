@@ -6,25 +6,32 @@ const groups = {
   room: '25', seat: '26', price: '27', showtime: '28',
 };
 
-function idFor(group, index) {
-  return `${groups[group]}000000-0000-4000-8000-${(index + 1).toString(16).padStart(12, '0')}`;
-}
-
 export function buildDemoCatalog(now = new Date()) {
   if (!(now instanceof Date) || !Number.isFinite(now.getTime())) {
     throw new Error('Thời điểm tạo dữ liệu mẫu không hợp lệ');
   }
   const localDay = Math.floor((now.getTime() + offsetMs) / dayMs) * dayMs;
+  const timestamp = now.toISOString();
+
+  function record(group, index) {
+    const suffix = (index + 1).toString(16).padStart(12, '0');
+    return {
+      id: `${groups[group]}000000-0000-4000-8000-${suffix}`,
+      created_at: timestamp,
+      updated_at: timestamp,
+    };
+  }
+
   const cinemas = ['Hồ Chí Minh', 'Hà Nội', 'Đà Nẵng'].map((city, index) => ({
-    id: idFor('cinema', index), name: `Cụm rạp mẫu ${index + 1}`, city,
+    ...record('cinema', index), name: `Cụm rạp mẫu ${index + 1}`, city,
     address: `Địa chỉ minh họa ${index + 1}`, is_active: true,
   }));
   const genres = [
     'Hành động', 'Phiêu lưu', 'Hài', 'Tâm lý',
     'Khoa học viễn tưởng', 'Hoạt hình', 'Gia đình', 'Kinh dị',
-  ].map((name, index) => ({ id: idFor('genre', index), name }));
+  ].map((name, index) => ({ ...record('genre', index), name }));
   const movies = Array.from({ length: 30 }, (_, index) => ({
-    id: idFor('movie', index), title: `Phim mẫu ${String(index + 1).padStart(2, '0')}`,
+    ...record('movie', index), title: `Phim mẫu ${String(index + 1).padStart(2, '0')}`,
     synopsis: `Nội dung minh họa cho phim mẫu ${index + 1}.`,
     duration_minutes: 90 + (index % 4) * 15,
     release_date: new Date(localDay - 30 * dayMs).toISOString().slice(0, 10),
@@ -32,13 +39,13 @@ export function buildDemoCatalog(now = new Date()) {
     trailer_url: null, is_active: true,
   }));
   const combos = Array.from({ length: 6 }, (_, index) => ({
-    id: idFor('combo', index), name: `Combo mẫu ${index + 1}`,
+    ...record('combo', index), name: `Combo mẫu ${index + 1}`,
     description: 'Bắp và nước uống minh họa.',
     image_url: `https://example.com/combos/combo-${index + 1}.jpg`,
     price: 50000 + index * 10000, is_active: true,
   }));
   const rooms = Array.from({ length: 6 }, (_, index) => ({
-    id: idFor('room', index), cinema_id: cinemas[Math.floor(index / 2)].id,
+    ...record('room', index), cinema_id: cinemas[Math.floor(index / 2)].id,
     name: `Phòng ${index % 2 + 1}`, is_active: true,
   }));
   const movieGenres = movies.flatMap((movie, index) => [
@@ -48,7 +55,7 @@ export function buildDemoCatalog(now = new Date()) {
   const priceRules = cinemas.flatMap((cinema, cinemaIndex) => (
     ['2D', '3D', 'IMAX'].flatMap((format, formatIndex) => (
       ['standard', 'vip', 'double'].map((seatType, typeIndex) => ({
-        id: idFor('price', cinemaIndex * 9 + formatIndex * 3 + typeIndex),
+        ...record('price', cinemaIndex * 9 + formatIndex * 3 + typeIndex),
         cinema_id: cinema.id, format, seat_type: seatType,
         amount: [90000, 110000, 180000][typeIndex]
           + formatIndex * 30000 * (seatType === 'double' ? 2 : 1),
@@ -67,7 +74,7 @@ export function buildDemoCatalog(now = new Date()) {
       const double = row === 7 && column >= 5;
       const rowLabel = String.fromCharCode(65 + row);
       return {
-        id: idFor('seat', roomIndex * 80 + index), room_id: room.id,
+        ...record('seat', roomIndex * 80 + index), room_id: room.id,
         label: double ? `H${6 + (column - 5) * 2}-H${7 + (column - 5) * 2}`
           : `${rowLabel}${column + 1}`,
         row_index: row, column_index: column,
@@ -88,7 +95,7 @@ export function buildDemoCatalog(now = new Date()) {
     else if (startsAt <= now.getTime()) status = 'started';
     else if (slot === hours.length - 1) status = 'draft';
     return {
-      id: idFor('showtime', index), movie_id: movie.id, room_id: rooms[roomIndex].id,
+      ...record('showtime', index), movie_id: movie.id, room_id: rooms[roomIndex].id,
       format: slot % 2 === 0 ? '2D' : roomIndex % 2 === 0 ? '3D' : 'IMAX',
       starts_at: new Date(startsAt).toISOString(), ends_at: new Date(endsAt).toISOString(),
       status,
