@@ -36,3 +36,5 @@ docker compose exec db psql -U postgres -d cinema_core -c "SELECT 'cinemas' AS n
 ```
 
 Kỳ vọng lần lượt 3 rạp, 30 phim và 500 suất. Chạy lại phải giữ nguyên số dòng và dữ liệu đã chỉnh. Seed bỏ qua catalog đã có dữ liệu. Khi khởi động cả hệ thống qua Compose, đặt `SEED_ON_START=false` nếu muốn bỏ qua seed.
+
+B2 sẽ cung cấp `seed:reset` để nạp lại dữ liệu trước khi chạy Playwright. Lệnh chỉ dùng `cinema_test`.
