@@ -1,6 +1,7 @@
 import { loadConfig } from './config.js';
 import { createApp, logger } from './app.js';
 import { createDb } from './db.js';
+import { createCinemaRouter } from './modules/cinemas/router.js';
 
 const config = loadConfig();
 const db = createDb(config.NODE_ENV);
@@ -9,8 +10,7 @@ const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
   routes: [
-    // Gắn router nghiệp vụ tại đây, ví dụ:
-    // ['/movies', moviesRouter],
+    ['/', createCinemaRouter({ db })],
   ],
 });
 

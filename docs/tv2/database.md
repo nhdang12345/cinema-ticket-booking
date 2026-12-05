@@ -1,6 +1,18 @@
 # Thiết kế CSDL TV2
 
-`cinema_core` chứa catalog TV2, auth TV1 và booking TV3. TV3 sở hữu schema `cinema_payment` và `cinema_notification`. Giữa các service, trao đổi ID qua API. Các FK trong core được thêm sau khi bảng cha có migration.
+Theo thiết kế, `cinema_core` chứa catalog TV2, auth TV1 và booking TV3. TV3 phụ trách các CSDL `cinema_payment` và `cinema_notification`. Giữa các service, trao đổi ID qua API. Các FK trong core được thêm sau khi bảng cha có migration.
+
+## Trạng thái và trách nhiệm
+
+| Phần | Trạng thái trong nhánh B3 | Phụ trách |
+| --- | --- | --- |
+| 11 bảng catalog trong B1 và dữ liệu demo B2 | Đã triển khai bằng migration/seed | TV2 |
+| Quy tắc sửa/xóa rạp, phòng và thay sơ đồ ghế | Đã triển khai trong service B3; quản trị chờ auth | TV2 cung cấp, TV1 tích hợp A6 |
+| Bảng auth, booking và các FK ngoài catalog trong ERD | Đề xuất liên kết; chưa có migration tương ứng trong nhánh này | TV1 · A1 và TV3 · D5–D7 xác nhận/triển khai |
+| Bảng giao dịch/webhook và thông báo/lần thử gửi | Phác thảo, chưa có migration tương ứng trong nhánh này | TV3 · D2–D4 thiết kế chi tiết |
+| Chống trùng lịch, mở bán, snapshot giá và job chuyển trạng thái | Đề xuất hành vi B5; bảng đã có, service/job chưa triển khai | TV2 · B5; phối hợp booking với TV3 |
+
+ERD mô tả cả thiết kế dự kiến, không khẳng định mọi bảng đã tồn tại. Kiểm tra migration của nhánh đang dùng và [trạng thái các điểm tích hợp](api.md#phối-hợp) trước khi thêm FK hoặc gọi service.
 
 ```mermaid
 erDiagram
@@ -47,6 +59,8 @@ Thứ tự migration là danh mục gốc → phòng và quan hệ → định d
 Trong phác thảo cho TV3, `cinema_payment` có giao dịch và các lần gửi webhook. `cinema_notification` có yêu cầu gửi và các lần thử gửi. Hai service dùng ID đơn từ core qua API. Thiết kế chi tiết thuộc TV3.
 
 ## Lịch và transaction
+
+Các quy tắc dưới đây là thiết kế cho B5 và booking. B3 đã khóa phòng khi sửa/xóa và thay sơ đồ; phần lập lịch, mở bán, job và khóa trong booking vẫn cần được TV2/TV3 triển khai, kiểm thử theo cùng giao thức.
 
 - Một suất chiếm phòng trong `[starts_at, ends_at + 15 phút)`. Hai khoảng chạm biên được phép. Với suất mới, có trùng khi `old_start < new_end + 15 phút` và `old_end + 15 phút > new_start`.
 - Các thao tác đổi lịch, thay sơ đồ hoặc mở bán khóa hàng phòng trước. Khi chuyển phòng, khóa theo thứ tự ID rồi khóa và đọc lại suất trước khi ghi. Khi kiểm tra active hay thời lượng phim, giữ khóa chia sẻ trên dữ liệu cha tương ứng. Kiểm tra thời hạn bán bằng thời gian server sau khi lấy khóa.

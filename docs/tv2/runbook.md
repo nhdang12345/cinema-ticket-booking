@@ -26,6 +26,14 @@ npm.cmd run migrate:status -w services/api -- --env development
 
 Chỉ chạy migration dev sau khi test pass. Test DB dùng schema tạm trong `cinema_test` để kiểm tra khóa, index và rollback.
 
+Đo coverage sau khi PostgreSQL sẵn sàng:
+
+```powershell
+npm.cmd run test:coverage -w services/api
+```
+
+Lượt đo chạy cả unit/HTTP và test DB trên schema tạm, tính toàn bộ file trong `services/api/src`. Xem bảng coverage trong terminal hoặc mở `services/api/coverage/index.html`. `test:coverage` cần `DATABASE_URL_TEST` và PostgreSQL; các lệnh test mặc định vẫn không cần DB.
+
 ## Seed và xác minh
 
 Sau khi có B2, nạp seed vào catalog trống.
@@ -38,3 +46,17 @@ docker compose exec db psql -U postgres -d cinema_core -c "SELECT 'cinemas' AS n
 Kỳ vọng lần lượt 3 rạp, 30 phim và 500 suất. Chạy lại phải giữ nguyên số dòng và dữ liệu đã chỉnh. Seed bỏ qua catalog đã có dữ liệu. Khi khởi động cả hệ thống qua Compose, đặt `SEED_ON_START=false` nếu muốn bỏ qua seed.
 
 B2 sẽ cung cấp `seed:reset` để nạp lại dữ liệu trước khi chạy Playwright. Lệnh chỉ dùng `cinema_test`.
+
+## Kiểm tra API B3
+
+```powershell
+npm.cmd test -w services/api
+npm.cmd run test:db -w services/api
+npm.cmd run openapi:check:b3 -w services/api
+npm.cmd run dev:api
+Invoke-RestMethod http://localhost:4000/cinemas
+```
+
+API public đọc rạp active đã seed. Test B3 dùng schema tạm riêng trong `cinema_test`, tự migrate và dọn sau khi chạy; không đổi dữ liệu dev. Test tích hợp gắn auth fixture để kiểm tra admin/manager. Server thật cần middleware A6 của TV1 và hiện trả 401 cho route quản trị nếu thiếu `req.auth` đã xác minh.
+
+Khi đổi schema B3, chạy `npm.cmd run openapi:generate:b3 -w services/api` và kiểm tra diff `docs/tv2/openapi-b3.json`. CI kiểm tra đặc tả khớp schema. [README module](../../services/api/src/modules/cinemas/README.md)
