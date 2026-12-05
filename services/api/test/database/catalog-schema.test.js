@@ -1,0 +1,258 @@
+import { randomUUID } from 'node:crypto';
+import knex from 'knex';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import knexConfig from '../../knexfile.js';
+
+const schema = `tv2_b1_${randomUUID().replaceAll('-', '')}`;
+const tables = [
+  'cinemas', 'genres', 'movies', 'combos', 'rooms', 'movie_genres',
+  'price_rules', 'room_formats', 'seats', 'showtimes', 'showtime_prices',
+];
+let adminDb;
+let db;
+let schemaCreated = false;
+
+async function assertTestDatabase(connection) {
+  const { rows } = await connection.raw('SELECT current_database() AS name');
+  if (rows[0].name !== 'cinema_test' || !/^tv2_b1_[a-f0-9]{32}$/.test(schema)) {
+    throw new Error('Từ chối tạo/xóa schema ngoài CSDL test đã chỉ định');
+  }
+}
+
+beforeAll(async () => {
+  const config = knexConfig.test;
+  adminDb = knex({ ...config, pool: { ...config.pool, min: 0, max: 1 } });
+  await assertTestDatabase(adminDb);
+  await adminDb.raw('CREATE SCHEMA ??', [schema]);
+  schemaCreated = true;
+  db = knex({
+    ...config,
+    searchPath: [schema],
+    pool: { ...config.pool, min: 0, max: 2 },
+    migrations: { ...config.migrations, schemaName: schema },
+  });
+  await db.migrate.latest();
+});
+
+afterAll(async () => {
+  try {
+    if (db) await db.destroy();
+  } finally {
+    if (adminDb) {
+      try {
+        if (schemaCreated) {
+          await assertTestDatabase(adminDb);
+          await adminDb.raw('DROP SCHEMA ?? CASCADE', [schema]);
+        }
+      } finally {
+        await adminDb.destroy();
+      }
+    }
+  }
+});
+
+// Mỗi ca dùng transaction riêng rồi rollback, kể cả khi constraint làm transaction bị abort.
+async function withCatalog(assertion) {
+  const trx = await db.transaction();
+  try {
+    const ids = Object.fromEntries([
+      'cinema', 'genre', 'movie', 'combo', 'room', 'seat', 'price', 'showtime',
+    ].map((name) => [name, randomUUID()]));
+    await trx('cinemas').insert({ id: ids.cinema, name: 'Cinema 1', city: 'City', address: 'Address' });
+    await trx('genres').insert({ id: ids.genre, name: 'Adventure' });
+    await trx('movies').insert({
+      id: ids.movie,
+      title: 'Sample movie',
+      synopsis: 'Sample synopsis',
+      duration_minutes: 120,
+      release_date: '2030-01-01',
+      poster_url: 'https://example.com/poster.jpg',
+    });
+    await trx('combos').insert({
+      id: ids.combo, name: 'Combo', description: 'Popcorn and drinks',
+      image_url: 'https://example.com/combo.jpg', price: 65000,
+    });
+    await trx('rooms').insert({ id: ids.room, cinema_id: ids.cinema, name: 'Room 1' });
+    await trx('room_formats').insert({ room_id: ids.room, format: '2D' });
+    await trx('movie_genres').insert({ movie_id: ids.movie, genre_id: ids.genre });
+    await trx('seats').insert({
+      id: ids.seat, room_id: ids.room, label: 'A1', row_index: 0, column_index: 0, seat_type: 'vip',
+    });
+    await trx('price_rules').insert({
+      id: ids.price, cinema_id: ids.cinema, format: '2D', seat_type: 'vip', amount: 100000,
+    });
+    await trx('showtimes').insert({
+      id: ids.showtime, movie_id: ids.movie, room_id: ids.room, format: '2D', status: 'on_sale',
+      starts_at: '2030-01-01T12:00:00Z', ends_at: '2030-01-01T14:00:00Z',
+    });
+    await trx('showtime_prices').insert({ showtime_id: ids.showtime, seat_type: 'vip', amount: 100000 });
+    await assertion(trx, ids);
+  } finally {
+    await trx.rollback();
+  }
+}
+
+describe('catalog migration on PostgreSQL', () => {
+  it('tạo đúng 11 bảng và 21 index của catalog', async () => {
+    const rows = await db('information_schema.tables')
+      .where({ table_schema: schema, table_type: 'BASE TABLE' }).pluck('table_name');
+    expect(rows.filter((name) => !name.startsWith('knex_migrations')).sort())
+      .toEqual([...tables].sort());
+    const indexes = await db('pg_catalog.pg_indexes')
+      .where({ schemaname: schema }).whereIn('tablename', tables).select('indexname', 'indexdef');
+    expect(indexes).toHaveLength(21);
+    expect(indexes.find((index) => index.indexname === 'movies_release_id_idx').indexdef)
+      .toContain('release_date DESC, id');
+  });
+
+  it('apply lại không đổi schema; rollback và re-apply được trong schema tạm', async () => {
+    const [, pending] = await db.migrate.latest();
+    expect(pending).toEqual([]);
+    await db.migrate.rollback();
+    for (const name of tables) expect(await db.schema.hasTable(name)).toBe(false);
+    await db.migrate.latest();
+    for (const name of tables) expect(await db.schema.hasTable(name)).toBe(true);
+  });
+
+  it('không lưu mảng formats hay các field có thể suy ra', async () => {
+    expect(await db.schema.hasColumn('rooms', 'formats')).toBe(false);
+    expect(await db.schema.hasColumn('showtimes', 'cinema_id')).toBe(false);
+    expect(await db.schema.hasColumn('seats', 'capacity')).toBe(false);
+    expect(await db.schema.hasColumn('seats', 'is_booked')).toBe(false);
+  });
+
+  it('lưu dữ liệu liên kết hợp lệ, default và timestamp có múi giờ', async () => {
+    await withCatalog(async (trx, ids) => {
+      const movie = await trx('movies').where({ id: ids.movie }).first();
+      expect(movie.trailer_url).toBeNull();
+      expect(movie.is_active).toBe(true);
+      expect(movie.created_at).toBeInstanceOf(Date);
+      const [draft] = await trx('showtimes').insert({
+        id: randomUUID(), movie_id: ids.movie, room_id: ids.room, format: '2D',
+        starts_at: '2030-01-02T19:30:00+07:00', ends_at: '2030-01-02T21:30:00+07:00',
+      }).returning('*');
+      expect(draft.status).toBe('draft');
+      expect(draft.starts_at.toISOString()).toBe('2030-01-02T12:30:00.000Z');
+    });
+  });
+
+  it('dùng statement_timeout trên các connection lấy từ pool', async () => {
+    const results = await Promise.all([
+      db.raw('SHOW statement_timeout'), db.raw('SHOW statement_timeout'),
+    ]);
+    for (const { rows } of results) expect(rows[0].statement_timeout).toBe('5s');
+  });
+
+  it.each([
+    ['tên phòng trong rạp', (trx, ids) => trx('rooms').insert({
+      id: randomUUID(), cinema_id: ids.cinema, name: 'Room 1',
+    })],
+    ['tên thể loại', (trx) => trx('genres').insert({
+      id: randomUUID(), name: 'Adventure',
+    })],
+    ['nhãn ghế trong phòng', (trx, ids) => trx('seats').insert({
+      id: randomUUID(), room_id: ids.room, label: 'A1',
+      row_index: 1, column_index: 1, seat_type: 'standard',
+    })],
+    ['vị trí ghế trong phòng', (trx, ids) => trx('seats').insert({
+      id: randomUUID(), room_id: ids.room, label: 'A2',
+      row_index: 0, column_index: 0, seat_type: 'standard',
+    })],
+    ['định dạng của phòng', (trx, ids) => trx('room_formats').insert({
+      room_id: ids.room, format: '2D',
+    })],
+    ['thể loại của phim', (trx, ids) => trx('movie_genres').insert({
+      movie_id: ids.movie, genre_id: ids.genre,
+    })],
+    ['tổ hợp giá dù inactive', (trx, ids) => trx('price_rules').insert({
+      id: randomUUID(), cinema_id: ids.cinema, format: '2D',
+      seat_type: 'vip', amount: 120000, is_active: false,
+    })],
+    ['giá của suất', (trx, ids) => trx('showtime_prices').insert({
+      showtime_id: ids.showtime, seat_type: 'vip', amount: 120000,
+    })],
+  ])('chặn trùng %s', async (label, insert) => {
+    await withCatalog(async (trx, ids) => {
+      await expect(insert(trx, ids)).rejects.toHaveProperty('code', '23505');
+    });
+  });
+
+  it.each([
+    ['phòng → rạp', 'rooms', 'cinema_id', 'room'],
+    ['ghế → phòng', 'seats', 'room_id', 'seat'],
+    ['giá → rạp', 'price_rules', 'cinema_id', 'price'],
+    ['suất → phim', 'showtimes', 'movie_id', 'showtime'],
+    ['suất → phòng', 'showtimes', 'room_id', 'showtime'],
+  ])('chặn FK sai %s', async (label, table, column, key) => {
+    await withCatalog(async (trx, ids) => {
+      await expect(trx(table).where({ id: ids[key] }).update({ [column]: randomUUID() }))
+        .rejects.toHaveProperty('code', '23503');
+    });
+  });
+
+  it('chặn format hợp lệ nhưng không thuộc phòng của suất', async () => {
+    await withCatalog(async (trx, ids) => {
+      await expect(trx('showtimes').where({ id: ids.showtime }).update({ format: '3D' }))
+        .rejects.toHaveProperty('code', '23503');
+    });
+  });
+
+  it.each([
+    ['giá ghế bằng 0', 'price_rules', 'price', { amount: 0 }],
+    ['combo âm', 'combos', 'combo', { price: -1 }],
+    ['thời lượng bằng 0', 'movies', 'movie', { duration_minutes: 0 }],
+    ['loại ghế sai', 'seats', 'seat', { seat_type: 'unknown' }],
+    ['hàng ghế âm', 'seats', 'seat', { row_index: -1 }],
+    ['cột ghế vượt giới hạn', 'seats', 'seat', { column_index: 50 }],
+    ['trạng thái sai', 'showtimes', 'showtime', { status: 'cancelled' }],
+    ['thời gian kết thúc sai', 'showtimes', 'showtime', { ends_at: '2030-01-01T12:00:00Z' }],
+    ['tên thể loại rỗng', 'genres', 'genre', { name: '   ' }],
+    ['tên khóa chưa trim', 'rooms', 'room', { name: ' Room 1 ' }],
+  ])('CHECK chặn %s', async (label, table, key, changes) => {
+    await withCatalog(async (trx, ids) => {
+      await expect(trx(table).where({ id: ids[key] }).update(changes))
+        .rejects.toHaveProperty('code', '23514');
+    });
+  });
+
+  it('chặn format ngoài miền giá trị', async () => {
+    await withCatalog(async (trx, ids) => {
+      await expect(trx('room_formats').insert({ room_id: ids.room, format: '4D' }))
+        .rejects.toHaveProperty('code', '23514');
+    });
+  });
+
+  it('chặn NULL ở thuộc tính phim bắt buộc', async () => {
+    await withCatalog(async (trx, ids) => {
+      await expect(trx('movies').where({ id: ids.movie }).update({ title: null }))
+        .rejects.toHaveProperty('code', '23502');
+    });
+  });
+
+  it.each([
+    ['cinemas', 'cinema'], ['rooms', 'room'], ['genres', 'genre'],
+    ['movies', 'movie'], ['showtimes', 'showtime'],
+  ])('không cascade xóa %s đang có tham chiếu', async (table, key) => {
+    await withCatalog(async (trx, ids) => {
+      await expect(trx(table).where({ id: ids[key] }).del())
+        .rejects.toHaveProperty('code', '23503');
+    });
+  });
+
+  it('giữ format đã được suất completed tham chiếu', async () => {
+    await withCatalog(async (trx, ids) => {
+      await trx('showtimes').where({ id: ids.showtime }).update({ status: 'completed' });
+      await expect(trx('room_formats').where({ room_id: ids.room, format: '2D' }).del())
+        .rejects.toHaveProperty('code', '23503');
+    });
+  });
+
+  it('đổi/xóa bảng giá không sửa snapshot giá suất', async () => {
+    await withCatalog(async (trx, ids) => {
+      await trx('price_rules').where({ id: ids.price }).update({ amount: 120000 });
+      await trx('price_rules').where({ id: ids.price }).del();
+      const price = await trx('showtime_prices').where({ showtime_id: ids.showtime }).first();
+      expect(price.amount).toBe(100000);
+    });
+  });
+});
