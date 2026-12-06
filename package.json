@@ -16,6 +16,8 @@
     "dev:notification": "npm run dev -w services/notification",
     "test": "npm test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
-    "build": "npm run build --workspaces --if-present"
+    "build": "npm run build --workspaces --if-present",
+    "migrate": "npm run migrate -w services/api",
+    "seed": "npm run seed -w services/api"
   }
 }

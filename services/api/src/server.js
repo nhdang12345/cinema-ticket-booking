@@ -1,16 +1,19 @@
-import { loadConfig } from './config.js';
+import { loadEnv } from './config/env.js';
 import { createApp, logger } from './app.js';
 import { createDb } from './db.js';
+import { createRateLimiters } from './middlewares/security.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 
-const config = loadConfig();
+const config = loadEnv();
 const db = createDb(config.NODE_ENV);
+const { loginLimiter } = createRateLimiters(config);
 
 const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
+  config,
   routes: [
-    // Gắn router nghiệp vụ tại đây, ví dụ:
-    // ['/movies', moviesRouter],
+    ['/api/auth', createAuthRouter({ db, config, loginLimiter })],
   ],
 });
 
