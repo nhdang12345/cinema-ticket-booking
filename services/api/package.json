@@ -16,7 +16,9 @@
     "seed": "knex seed:run",
     "seed:reset": "node scripts/reset-catalog.js",
     "openapi:generate:b3": "node scripts/generate-cinemas-openapi.js",
-    "openapi:check:b3": "node scripts/generate-cinemas-openapi.js --check"
+    "openapi:check:b3": "node scripts/generate-cinemas-openapi.js --check",
+    "openapi:generate:b4": "node scripts/generate-catalog-openapi.js",
+    "openapi:check:b4": "node scripts/generate-catalog-openapi.js --check"
   },
   "dependencies": {
     "compression": "^1.8.2",

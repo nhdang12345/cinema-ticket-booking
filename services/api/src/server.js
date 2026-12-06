@@ -2,6 +2,7 @@ import { loadConfig } from './config.js';
 import { createApp, logger } from './app.js';
 import { createDb } from './db.js';
 import { createCinemaRouter } from './modules/cinemas/router.js';
+import { createCatalogRouter } from './modules/catalog/router.js';
 
 const config = loadConfig();
 const db = createDb(config.NODE_ENV);
@@ -11,6 +12,7 @@ const app = createApp({
   readinessCheck: () => db.raw('select 1'),
   routes: [
     ['/', createCinemaRouter({ db })],
+    ['/', createCatalogRouter({ db })],
   ],
 });
 
