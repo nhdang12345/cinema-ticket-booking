@@ -8,10 +8,13 @@
     "dev": "node --watch --env-file=../../.env src/server.js",
     "start": "node src/server.js",
     "test": "vitest run",
+    "test:db": "vitest run --config vitest.db.config.js",
     "test:coverage": "vitest run --coverage",
     "migrate": "knex migrate:latest",
+    "migrate:status": "knex migrate:list",
     "migrate:rollback": "knex migrate:rollback",
-    "seed": "knex seed:run"
+    "seed": "knex seed:run",
+    "seed:reset": "node scripts/reset-catalog.js"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

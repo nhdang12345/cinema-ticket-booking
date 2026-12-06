@@ -46,6 +46,9 @@ jobs:
       - name: Test
         run: npm test
 
+      - name: Test schema PostgreSQL của API
+        run: npm run test:db -w services/api
+
       - name: Build frontend
         run: npm run build -w apps/web
 
