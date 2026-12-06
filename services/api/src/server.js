@@ -5,7 +5,7 @@ import { createRateLimiters } from './middlewares/security.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 
 const config = loadEnv();
-const db = createDb(config.NODE_ENV);
+const db = createDb(config.NODE_ENV, config.DATABASE_URL);
 const { loginLimiter } = createRateLimiters(config);
 
 const app = createApp({
