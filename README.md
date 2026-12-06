@@ -15,10 +15,9 @@ Web đặt vé xem phim trực tuyến cho chuỗi rạp: SPA React + 3 service 
 
 ## Tài liệu phát triển
 
-Thành viên và AI agent bắt đầu từ các tài liệu sau trước khi triển khai hoặc tích hợp:
+Thành viên bắt đầu từ các tài liệu sau trước khi triển khai hoặc tích hợp:
 
 - [Yêu cầu đồ án](REQUIREMENTS.md), [phân công task](scripts/tasks.tsv) và [quy tắc làm việc](CONTRIBUTING.md).
-- [Hướng dẫn cho coding agent](AGENTS.md): thứ tự đọc và cách kiểm tra trạng thái triển khai.
 - [Service API lõi](services/api/README.md): endpoint hiện có, cách chạy và cấu trúc module.
 - [Tài liệu TV2](docs/tv2/README.md): thiết kế CSDL, hợp đồng API, JSON mẫu, migration/seed/test và các điểm tích hợp với TV1/TV3/TV4.
 
