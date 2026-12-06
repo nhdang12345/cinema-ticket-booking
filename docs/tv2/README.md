@@ -4,24 +4,26 @@
 - [Hợp đồng API](api.md) và [JSON mẫu](api-examples.json)
 - [Chạy migration, seed và test](runbook.md)
 - [Module rạp/phòng](../../services/api/src/modules/cinemas/README.md) · [OpenAPI B3](openapi-b3.json)
+- [Module catalog](../../services/api/src/modules/catalog/README.md) · [OpenAPI B4](openapi-b4.json)
 
 TV2 phụ trách catalog và suất chiếu trong `services/api`, sau đó làm frontend khách hàng, admin và SSR (B8–B10). TV1 phụ trách auth và phạm vi rạp. TV3 phụ trách giữ ghế, booking, thanh toán, thông báo và OpenAPI chung. TV4 phụ trách khung frontend, báo cáo và triển khai. [Yêu cầu đồ án](../../REQUIREMENTS.md) · [Phân công](../../scripts/tasks.tsv)
 
 ## Cách đọc và trạng thái
 
-Đọc `database.md` để hiểu dữ liệu và ràng buộc; `api.md` để biết request/response, query, quyền và điểm phối hợp; `runbook.md` để chạy hệ thống và kiểm tra. Khi tích hợp B3, đọc thêm README module và OpenAPI ở trên.
+Đọc `database.md` để hiểu dữ liệu và ràng buộc; `api.md` để biết request/response, query, quyền và điểm phối hợp; `runbook.md` để chạy hệ thống và kiểm tra. Khi tích hợp B3/B4, đọc thêm README module và OpenAPI ở trên.
 
 - **Đề xuất:** hợp đồng hoặc thiết kế để trao đổi, chưa có triển khai tương ứng; không mặc định endpoint gọi được hoặc hàm import được.
 - **Đã triển khai:** có code trong nhánh đang đọc; vẫn phải xem điều kiện chạy và kết quả kiểm tra. Trạng thái này không khẳng định đã merge, deploy hoặc được các thành viên liên quan xác nhận.
 - **Chờ tích hợp:** phần đã chuẩn bị còn phụ thuộc vào thành viên/task khác. Có thể đồng thời là **đã triển khai** ở phía cung cấp.
 
-| Phần | Trạng thái trong nhánh B3 | Phụ trách và bước tiếp theo |
+| Phần | Trạng thái trong nhánh B4 | Phụ trách và bước tiếp theo |
 | --- | --- | --- |
 | C2, B1–B2: thiết kế, migration và seed catalog | Đã triển khai phần catalog; ERD ngoài catalog là đề xuất | TV2 duy trì catalog; TV1/TV3 xác nhận và triển khai bảng thuộc phần mình |
 | B3: rạp, phòng và sơ đồ ghế tĩnh | Đã triển khai; quản trị chờ tích hợp auth | TV2 cung cấp module; TV1 tích hợp A6 trước router |
-| B4–B6: phim, giá, combo, lập lịch và tìm kiếm | Đề xuất API; đã có bảng catalog, chưa có API/service tương ứng | TV2 triển khai ở các task tiếp theo |
-| OpenAPI B3 | Đã triển khai đặc tả và lệnh sinh/kiểm tra; chờ tích hợp tài liệu chung | TV2 cung cấp schema/fragment; TV3 tích hợp D1 và Swagger UI |
-| Booking, trạng thái ghế và báo cáo dùng dữ liệu TV2 | Đề xuất điểm tích hợp | TV2 cung cấp dữ liệu/hàm theo hợp đồng; TV3 phụ trách D5–D7, TV4 phụ trách E4–E5 |
+| B4: thể loại, phim, bảng giá, combo và hàm tính giá | Đã triển khai; quản trị chờ auth, helper combo/tính tiền chờ caller booking | TV2 cung cấp module; TV1 tích hợp A6, TV3 tích hợp D5/D6 |
+| B5–B6: lập lịch, mở bán, chuyển trạng thái và lọc phim theo suất | Đề xuất API; đã có bảng, chưa có router/service/job tương ứng | TV2 triển khai ở các task tiếp theo |
+| OpenAPI B3/B4 | Đã triển khai đặc tả và lệnh sinh/kiểm tra; chờ tích hợp tài liệu chung | TV2 cung cấp schema/fragment; TV3 tích hợp D1 và Swagger UI |
+| Booking, trạng thái ghế và báo cáo dùng dữ liệu TV2 | Đã có helper combo/tính tiền B4; kiểm tra suất và ghép trạng thái còn là đề xuất | TV2 cung cấp dữ liệu/hàm theo hợp đồng; TV3 phụ trách D5–D7, TV4 phụ trách E4–E5 |
 | B8–B10: frontend và SSR TV2 | Đề xuất; chưa có các màn hình tương ứng | TV2 triển khai trên khung frontend TV4 |
 
 Chi tiết người cung cấp, người tích hợp và điều kiện sẵn sàng nằm trong [mục Phối hợp](api.md#phối-hợp). Cập nhật các trạng thái này khi triển khai hoặc tích hợp xong task; kiểm tra lại code ở nhánh đang làm trước khi sử dụng.

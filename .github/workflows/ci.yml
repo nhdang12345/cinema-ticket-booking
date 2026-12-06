@@ -52,6 +52,9 @@ jobs:
       - name: Kiểm tra OpenAPI B3 khớp schema
         run: npm run openapi:check:b3 -w services/api
 
+      - name: Kiểm tra OpenAPI B4 khớp schema
+        run: npm run openapi:check:b4 -w services/api
+
       - name: Build frontend
         run: npm run build -w apps/web
 

@@ -1,4 +1,44 @@
 {
+  "genreCreateRequest": { "name": "Phiêu lưu" },
+  "movieCreateRequest": {
+    "title": "Phim mẫu",
+    "synopsis": "Một chuyến phiêu lưu qua những miền đất mới.",
+    "durationMinutes": 120,
+    "releaseDate": "2026-12-01",
+    "posterUrl": "https://example.com/posters/demo.jpg",
+    "genreIds": ["55555555-5555-4555-8555-555555555555"]
+  },
+  "priceRuleCreateRequest": {
+    "cinemaId": "44444444-4444-4444-8444-444444444444",
+    "format": "2D",
+    "seatType": "double",
+    "amount": 180000
+  },
+  "priceRuleDetail": {
+    "data": {
+      "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "cinemaId": "44444444-4444-4444-8444-444444444444",
+      "format": "2D",
+      "seatType": "double",
+      "amount": 180000,
+      "isActive": true
+    }
+  },
+  "comboCreateRequest": {
+    "name": "Combo đôi",
+    "description": "Một bắp lớn và hai nước uống.",
+    "imageUrl": "https://example.com/combos/demo.jpg",
+    "price": 65000
+  },
+  "seatSubtotalInput": {
+    "seatTypes": ["standard", "vip", "double"],
+    "seatPrices": [
+      { "seatType": "standard", "amount": 90000 },
+      { "seatType": "vip", "amount": 110000 },
+      { "seatType": "double", "amount": 180000 }
+    ]
+  },
+  "seatSubtotal": 380000,
   "cinemaList": {
     "data": [
       {
