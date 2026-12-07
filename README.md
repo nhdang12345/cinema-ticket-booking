@@ -20,6 +20,7 @@ Thành viên bắt đầu từ các tài liệu sau trước khi triển khai ho
 - [Yêu cầu đồ án](REQUIREMENTS.md), [phân công task](scripts/tasks.tsv) và [quy tắc làm việc](CONTRIBUTING.md).
 - [Service API lõi](services/api/README.md): endpoint hiện có, cách chạy và cấu trúc module.
 - [Tài liệu TV2](docs/tv2/README.md): thiết kế CSDL, hợp đồng API, JSON mẫu, migration/seed/test và các điểm tích hợp với TV1/TV3/TV4.
+- [Hợp đồng API TV3 (C3)](docs/tv3/api-contract.md) · Giữ ghế, đặt vé, thanh toán, email, tra cứu, hủy và soát vé.
 
 Đọc trạng thái trong tài liệu TV2 trước khi dùng endpoint hoặc hàm được mô tả. Nội dung **đề xuất** chưa phải chức năng đã có; nội dung **đã triển khai** có thể vẫn **chờ tích hợp** với phần của thành viên khác. Trạng thái được ghi theo code trong nhánh đang đọc, không tự đồng nghĩa đã merge hoặc được nhóm xác nhận.
 
