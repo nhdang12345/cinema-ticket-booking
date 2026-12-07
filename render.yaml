@@ -44,9 +44,8 @@ services:
         value: cinema-api
       - key: JWT_AUDIENCE
         value: cinema-web
-      # TODO (E9 phần 2): đổi thành URL Vercel thật sau khi tạo project
       - key: CORS_ORIGINS
-        value: https://cinema-ticket-booking.vercel.app
+        value: https://cinema-ticket-booking-two.vercel.app
 
   - type: web
     name: cinema-payment
