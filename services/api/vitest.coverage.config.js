@@ -9,6 +9,12 @@ export default defineConfig({
     coverage: {
       include: ['src/**/*.js'],
       reporter: ['text', 'html', 'json-summary'],
+      thresholds: {
+        lines: 60,
+        functions: 60,
+        branches: 60,
+        statements: 60,
+      },
     },
   },
 });

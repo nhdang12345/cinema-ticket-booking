@@ -49,6 +49,17 @@ jobs:
       - name: Test schema PostgreSQL của API
         run: npm run test:db -w services/api
 
+      - name: Coverage API (ngưỡng 60%)
+        run: npm run test:coverage -w services/api
+
+      - name: Lưu báo cáo coverage
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-api
+          path: services/api/coverage
+          retention-days: 7
+
       - name: Kiểm tra OpenAPI B3 khớp schema
         run: npm run openapi:check:b3 -w services/api
 
@@ -60,3 +71,50 @@ jobs:
 
       - name: Kiểm tra lỗ hổng thư viện
         run: npm audit --audit-level=high
+
+  e2e:
+    name: e2e
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cài đặt
+        run: npm ci
+
+      - name: Tạo .env từ mẫu
+        run: cp .env.example .env
+
+      - name: Khởi động hệ thống với CSDL test
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build
+
+      - name: Cài Chromium cho Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Chạy E2E
+        run: npm run test:e2e
+
+      - name: In log container khi lỗi
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml logs
+
+      - name: Lưu báo cáo Playwright
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report
+            test-results
+          retention-days: 7
+
+      - name: Dọn dẹp
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.e2e.yml down -v
