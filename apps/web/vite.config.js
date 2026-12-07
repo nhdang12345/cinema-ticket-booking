@@ -15,4 +15,15 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./test/setup.js'],
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (/node_modules[\\/](react|react-dom|react-router|scheduler)[\\/]/.test(id)) return 'react';
+          if (/node_modules[\\/]@tanstack[\\/]/.test(id)) return 'query';
+          if (/node_modules[\\/](@radix-ui|lucide-react|sonner)[\\/]/.test(id)) return 'ui';
+        },
+      },
+    },
+  },
 });
