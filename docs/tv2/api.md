@@ -2,11 +2,11 @@
 
 Hợp đồng TV2 cho B3–B6, gồm phần đã triển khai và phần đề xuất. TV1 cần xác nhận auth và phạm vi rạp; TV3 cần xác nhận envelope, OpenAPI và điểm tích hợp booking. Việc ghi trong tài liệu không tự đồng nghĩa đã được các thành viên liên quan xác nhận. [JSON mẫu](api-examples.json) · [Thiết kế CSDL](database.md)
 
-B3 đã triển khai rạp, phòng và sơ đồ ghế tĩnh. B4 đã có thể loại, phim, bảng giá, combo và hai helper combo/tính tiền. [OpenAPI B3](openapi-b3.json) và [OpenAPI B4](openapi-b4.json) sinh từ schema Zod. API quản trị cần middleware TV1 gắn `req.auth` đã xác minh; server hiện trả 401 khi chưa có tích hợp A6. Các route B5–B6 và filter phim theo suất còn là đề xuất.
+B3 đã triển khai rạp, phòng và sơ đồ ghế tĩnh. B4 đã có thể loại, phim, bảng giá, combo và hai helper combo/tính tiền. B5 đã triển khai lập lịch, mở bán/chốt giá, job, chi tiết/sơ đồ theo suất và helper kiểm tra suất. [OpenAPI B3](openapi-b3.json), [B4](openapi-b4.json) và [B5](openapi-b5.json) sinh từ schema Zod. API quản trị cần middleware TV1 gắn `req.auth` đã xác minh; server hiện trả 401 khi chưa có tích hợp A6. Danh sách public và filter nâng cao B6 còn là đề xuất.
 
 ## Phạm vi đã có và dự kiến
 
-Trạng thái dưới đây áp dụng cho code trong nhánh B4. Xem [định nghĩa trạng thái](README.md#cách-đọc-và-trạng-thái) trước khi dùng tài liệu hoặc JSON mẫu để tích hợp.
+Trạng thái dưới đây áp dụng cho code B5. Xem [định nghĩa trạng thái](README.md#cách-đọc-và-trạng-thái) trước khi dùng tài liệu hoặc JSON mẫu để tích hợp.
 
 | Phần | Trạng thái | Phụ trách |
 | --- | --- | --- |
@@ -14,12 +14,13 @@ Trạng thái dưới đây áp dụng cho code trong nhánh B4. Xem [định ng
 | CRUD `/admin/cinemas`, `/admin/rooms`; GET/PUT sơ đồ phòng | Đã triển khai; chờ tích hợp auth thật, hiện trả 401 khi thiếu `req.auth` | TV2 · B3 cung cấp; TV1 · A6 tích hợp |
 | `/movies`, `/movies/:id`, `/genres`, `/combos` và CRUD phim/thể loại/giá/combo | Đã triển khai B4; public phim hỗ trợ q/genreId, quản trị chờ auth | TV2 · B4 |
 | Filter `/movies` theo rạp/ngày/định dạng/khung giờ | Đề xuất; hiện từ chối các query này bằng 400 | TV2 · B6 |
-| `/showtimes`, sơ đồ theo suất và quản trị/chuyển trạng thái suất | Đề xuất; chưa có router/service tương ứng | TV2 · B5/B6; phối hợp trạng thái ghế với TV3 |
+| `/admin/showtimes`, chi tiết và chuyển trạng thái; `/showtimes/:id`, `/showtimes/:id/seat-map` | Đã triển khai router/service/job B5; quản trị chờ auth | TV2 · B5; sơ đồ tĩnh để TV3 ghép trạng thái ghế |
+| GET `/showtimes` và các filter lịch nâng cao | Đề xuất B6, chưa triển khai | TV2 · B6 |
 | `getActiveCombos`, `calculateSeatSubtotal` | Đã triển khai phía TV2; chưa có caller booking, chờ tích hợp | TV2 · B4 cung cấp; TV3 · D5/D6 dùng |
-| `getBookableShowtime` | Đề xuất chữ ký; chưa có hàm để import | TV2 · B5 cung cấp; TV3 dùng trong booking |
-| OpenAPI toàn hệ thống và Swagger UI | Chờ tích hợp; hiện có đặc tả B3/B4 riêng | TV3 · D1, nhận schema/fragment từ TV2 |
+| `getBookableShowtime` | Đã có phía TV2 B5; chữ ký/caller chờ TV3 review và tích hợp | TV2 · B5 cung cấp; TV3 dùng trong booking |
+| OpenAPI toàn hệ thống và Swagger UI | Chờ tích hợp; hiện có schema/generator B3/B4/B5 riêng | TV3 · D1, nhận schema/fragment từ TV2 |
 
-Các bảng route/filter phía dưới mô tả cả phạm vi dự kiến. Với B5–B6, dùng chúng để trao đổi hoặc chuẩn bị mock; chỉ gọi API thật khi task tương ứng đã triển khai.
+Các bảng route/filter phía dưới mô tả cả phạm vi dự kiến. B5 chưa có danh sách public `/showtimes`; admin hiện chỉ nhận `cinemaId/roomId/status` cùng phân trang và sort. Các filter bổ sung B6 dùng để trao đổi hoặc chuẩn bị mock, chưa gọi được trên API thật.
 
 ## Quy ước
 
@@ -27,7 +28,7 @@ Các bảng route/filter phía dưới mô tả cả phạm vi dự kiến. Vớ
 - Format `2D/3D/IMAX`, loại ghế `standard/vip/double`, trạng thái suất `draft/on_sale/started/completed`. Đơn giá là số nguyên dương VND trong miền integer PostgreSQL.
 - Chi tiết và ghi trả `{ data }`. Danh sách trả `{ data: [], pagination: { page, pageSize, total, totalPages } }`. Trang vượt cuối trả mảng rỗng. Khi không có kết quả, `totalPages = 0`.
 - POST trả 201 với DTO chi tiết. PATCH và PUT trả 200 với DTO sau cập nhật. DELETE trả 204. Các response nghiệp vụ có `x-request-id`.
-- Lỗi có dạng `{ error: { code, message } }`. 400 `VALIDATION_ERROR` cho dữ liệu sai hoặc field lạ. 401 cho thiếu/sai token, 403 `FORBIDDEN` cho sai vai trò, 404 `NOT_FOUND` cho tài nguyên thiếu hoặc ngoài phạm vi. Mã 409 theo nghiệp vụ gồm `SHOWTIME_OVERLAP`, `RESOURCE_IN_USE`, `INVALID_SHOWTIME_TRANSITION`, `PRICE_RULE_MISSING`, `SEAT_MAP_LOCKED`, `DUPLICATE_RESOURCE`. 413/429 do middleware, 500/503 che lỗi nội bộ.
+- Lỗi có dạng `{ error: { code, message } }`. 400 `VALIDATION_ERROR` cho dữ liệu sai hoặc field lạ. 401 cho thiếu/sai token, 403 `FORBIDDEN` cho sai vai trò, 404 `NOT_FOUND` cho tài nguyên thiếu hoặc ngoài phạm vi. Mã 409 theo nghiệp vụ gồm `SHOWTIME_OVERLAP`, `RESOURCE_IN_USE`, `INVALID_SHOWTIME_TRANSITION`, `PRICE_RULE_MISSING`, `SEAT_MAP_LOCKED`, `SEAT_MAP_EMPTY`, `SHOWTIME_NOT_BOOKABLE`, `DUPLICATE_RESOURCE`. 413/429 do middleware, 500/503 che lỗi nội bộ.
 
 ## Route public
 
@@ -64,7 +65,8 @@ DTO cinema/movie/combo dùng shape chi tiết public và thêm `isActive`. DTO r
 
 - `GET /admin/rooms/:id/seat-map` trả sơ đồ. `PUT` cùng path thay toàn bộ `{ seats: [{ label, rowIndex, columnIndex, seatType }] }` và trả sơ đồ mới. Admin thực hiện cả hai.
 - Thay sơ đồ cấp ID ghế mới, chỉ cho phép khi chưa có suất hoặc mọi suất còn draft. Khi phòng từng mở bán (có suất `on_sale/started/completed`), trả 409 `SEAT_MAP_LOCKED` và giữ ID ghế. Mảng ghế rỗng hợp lệ.
-- `PATCH /admin/showtimes/:id/status` nhận `{ status }`, trả chi tiết suất. Admin hoặc manager đúng rạp có thể kích hoạt bước hợp lệ. Gửi lại trạng thái hiện tại trả 200 và giữ snapshot.
+- `PATCH /admin/showtimes/:id/status` nhận `{ status }`, trả chi tiết suất. Admin hoặc manager đúng rạp có thể kích hoạt đúng một bước `draft → on_sale → started → completed`. Mở bán phải còn trước `startsAt`; bắt đầu/kết thúc không trước giờ tương ứng. Gửi lại trạng thái hiện tại trả 200 và giữ snapshot.
+- B5 khóa phòng cũ/mới theo ID tăng dần rồi khóa và đọc lại suất. Nếu phòng đã bị request khác thay đổi khi chờ khóa, trả 409 `RESOURCE_IN_USE` để caller đọc lại và thử lại. Mọi trạng thái đều chiếm phòng tới `endsAt + 15 phút`. Mở bán chốt giá theo các loại ghế thực có, cùng transaction đổi trạng thái; thiếu giá trả `PRICE_RULE_MISSING`, phòng trống trả `SEAT_MAP_EMPTY`. Lấy giờ sau khi chờ khóa phim/rạp/giá, không dùng thời điểm bắt đầu transaction.
 - POST có `isActive: true` mặc định cho rạp/phòng/phim/giá/combo, và `trailerUrl: null` cho phim. PATCH yêu cầu ít nhất một field, giữ giá trị bị bỏ qua và thay toàn bộ `formats` hoặc `genreIds` nếu có gửi. Cấm đổi rạp của phòng. Server cấp ID và tính `endsAt`, `cinemaId` của suất, `capacity` của ghế.
 - Trim chuỗi và yêu cầu giá trị khác rỗng. Giới hạn tên rạp/thành phố/combo 100, phòng/thể loại 80, phim 200, nhãn ghế 20, địa chỉ 300, synopsis 5.000, mô tả combo 1.000. URL HTTP/HTTPS tối đa 2.048 ký tự. `durationMinutes` nguyên dương trong miền integer PostgreSQL. `releaseDate` là ngày hợp lệ dạng `YYYY-MM-DD`, giữ nguyên ngày khi trả DTO. `genreIds` có 1–10 UUID duy nhất sau chuẩn hóa chữ thường; `formats` có 1–3 giá trị không trùng. Sơ đồ tối đa 500 đơn vị, hàng/cột 0–49. Khoảng trống không có record. Phòng trống chưa thể mở bán.
 - Xóa suất chỉ khi draft. FK tới lịch, booking hoặc vé chặn xóa. Có thể gỡ liên kết thể loại của phim chưa có suất hoặc ghế con của phòng chưa có suất trong transaction. Tắt rạp/phòng/phim bị chặn khi còn suất `on_sale/started`. Chặn sửa thời lượng khi còn suất chưa hoàn thành. Giữ mọi cặp phòng–format còn được suất tham chiếu.
@@ -79,33 +81,35 @@ DTO cinema/movie/combo dùng shape chi tiết public và thêm `isActive`. DTO r
 | `/cinemas` | `city` | `name:asc` |
 | `/genres`, `/admin/genres` | — | `name:asc` |
 | `/movies` | `q, genreId` đã có B4; `cinemaId, date, format, timeFrom, timeTo` đề xuất B6 | `releaseDate:desc`, `title` |
-| `/showtimes` | `movieId, cinemaId, date, format, timeFrom, timeTo` | `startsAt:asc` |
+| `/showtimes` | `movieId, cinemaId, date, format, timeFrom, timeTo` đề xuất B6, chưa có route | `startsAt:asc` |
 | `/combos` | — | `name:asc`, `price` |
 | `/admin/cinemas` | `city, isActive` | `name:asc` |
 | `/admin/rooms` | `cinemaId, isActive` | `name:asc` |
 | `/admin/movies` | `q, genreId, isActive` | `releaseDate:desc`, `title` |
-| `/admin/showtimes` | Filter suất public + `roomId, status` | `startsAt:asc` |
+| `/admin/showtimes` | `cinemaId, roomId, status` đã có B5; `movieId, date, format, timeFrom, timeTo` đề xuất B6 | `startsAt:asc` hoặc `startsAt:desc` |
 | `/admin/price-rules` | `cinemaId, format, seatType, isActive` | `amount:asc` |
 | `/admin/combos` | `isActive` | `name:asc`, `price` |
 
 `q` trim, tối đa 100 ký tự, tìm chuỗi con không phân biệt hoa thường và coi `%`, `_`, `\` là ký tự thường. Autocomplete dùng `/movies?q=...&pageSize=8`. Trong B4, filter phim theo suất chưa được chấp nhận, gửi chúng trả 400. Thiết kế B6: `date` lọc từ 00:00 địa phương đến trước 00:00 ngày kế tiếp; `timeFrom/timeTo` dùng `HH:mm`, gửi theo cặp cùng `date`, lấy đầu và bỏ cuối, với `timeFrom < timeTo`. Filter phim theo suất phải đồng thời khớp một suất đang bán.
 
-## Helper booking B4
+## Helper booking B4/B5
 
 - Import `calculateSeatSubtotal` từ `services/api/src/modules/catalog/pricing.js`. Nhận `{ seatTypes, seatPrices }`, trong đó `seatTypes` có một phần tử cho mỗi đơn vị ghế và `seatPrices` là mảng `{ seatType, amount }` từ snapshot suất. Trả số nguyên VND, không truy vấn DB. Ghế đôi tính một lần theo đơn giá cả cặp; ghế rỗng trả 0. Input sai/giá trùng loại trả 400 `VALIDATION_ERROR`; thiếu giá cần dùng trả 409 `PRICE_RULE_MISSING`.
 - Import `getActiveCombos` từ `services/api/src/modules/catalog/service.js`. Nhận `{ comboIds, trx }` với transaction Knex do TV3 mở. ID hợp lệ, duy nhất sau chuẩn hóa chữ thường; mảng rỗng trả `[]`. Khóa chia sẻ các combo theo ID tăng dần và giữ khóa đến khi caller kết thúc transaction. Trả DTO public theo thứ tự input; thiếu/inactive bất kỳ ID nào trả 404 thay vì trả một phần. TV3 kiểm tra số lượng và ghi snapshot đơn trong cùng transaction.
-- B4 đã có hai helper phía cung cấp; chữ ký và việc tích hợp của TV3 vẫn cần review/xác nhận. `getBookableShowtime({ showtimeId, trx, now })` thuộc B5 và chưa được triển khai. Không dùng giá catalog hiện tại thay giá đã chốt của suất/đơn.
+- Import `getBookableShowtime` từ `services/api/src/modules/showtimes/service.js`. Nhận `{ showtimeId, trx, now? }`, yêu cầu transaction Knex của caller. Khóa chia sẻ riêng hàng suất đến khi transaction kết thúc; kiểm tra tài nguyên active, status `on_sale`, chưa tới giờ chiếu và snapshot đủ giá cho các loại ghế thực có. Trả DTO chi tiết suất gồm `roomId/cinemaId/seatPrices`. Không tồn tại trả 404, không thể đặt trả 409 `SHOWTIME_NOT_BOOKABLE`, thiếu giá trả 409 `PRICE_RULE_MISSING`.
+- Helper B5 dùng `clock_timestamp()` sau khi có khóa. `now` tùy chọn là callback `() => Date` cho test, được gọi sau khi khóa; không nhận một `Date` chụp sẵn. TV3 khóa suất trước hold/đơn, không lấy khóa phòng sau khóa suất và kiểm tra lại thời hạn sau các lần đợi khóa khác trước khi ghi quyết định.
+- Ba helper đã có phía cung cấp; chữ ký/DTO và việc tích hợp của TV3 vẫn cần review/xác nhận. Không dùng giá catalog hiện tại thay giá đã chốt của suất/đơn. Job B5 chạy lúc khởi động và mỗi 30 giây, bỏ qua suất đang bị khóa rồi bắt kịp ở lượt sau; booking không được chỉ tin trạng thái job mà bỏ qua kiểm tra giờ.
 
 ## Phối hợp
 
 | Điểm tích hợp | Người cung cấp | Người tích hợp/sử dụng | Trạng thái và điều kiện sẵn sàng |
 | --- | --- | --- | --- |
-| Auth và phạm vi rạp | TV1 · A6 cung cấp middleware và `req.auth` đã xác minh | TV2 gắn trước router; frontend gửi token qua API client | Chờ tích hợp. B3/B4 đã kiểm tra role/scope với fixture test, chưa kiểm chứng JWT thật |
+| Auth và phạm vi rạp | TV1 · A6 cung cấp middleware và `req.auth` đã xác minh | TV2 gắn trước router; frontend gửi token qua API client | Chờ tích hợp. B3–B5 có fixture kiểm tra quyền/scope, chưa kiểm chứng JWT thật |
 | Catalog và quan hệ auth/booking trong core | TV2 · B1 cung cấp bảng catalog | TV1 · A1 và TV3 · D5–D7 thêm bảng/FK thuộc phần mình | Catalog đã triển khai. Liên kết ngoài catalog còn là đề xuất; cần migration và test tích hợp tương ứng |
-| Sơ đồ tĩnh và trạng thái ghế theo suất | TV2 cung cấp sơ đồ; TV3 cung cấp trạng thái giữ/đặt ghế | TV3 · D5/D8 ghép theo seat ID | B3 đã có sơ đồ phòng cho admin; API sơ đồ public theo suất và ghép trạng thái còn là đề xuất |
-| Kiểm tra suất/combo và tính giá trong booking | TV2 · B4 cung cấp helper combo/tính tiền; B5 cung cấp kiểm tra suất | TV3 · D5/D6 truyền transaction, lưu snapshot giá | Hai helper B4 đã có và được test khóa combo; helper suất chưa có. Caller và chữ ký liên module chờ TV3 tích hợp/xác nhận |
-| OpenAPI chung | TV2 cung cấp Zod, `buildCinemaOpenApi()` và `buildCatalogOpenApi()` | TV3 · D1 ghép paths/tags, bearerAuth/ApiError và cung cấp Swagger UI | B3/B4 đã có schema/fragment và kiểm tra đồng bộ; chờ tích hợp D1 |
-| Frontend và báo cáo | TV2 cung cấp API catalog/suất; TV3 cung cấp snapshot đơn | TV2 · B8–B10 dùng khung TV4; TV4 · E4–E5 dùng snapshot báo cáo | Đã có API B3/B4, API suất/lọc theo suất còn đề xuất. Báo cáo không dùng giá catalog hiện tại thay giá đã chốt của đơn |
+| Sơ đồ tĩnh và trạng thái ghế theo suất | TV2 cung cấp sơ đồ; TV3 cung cấp trạng thái giữ/đặt ghế | TV3 · D5/D8 ghép theo seat ID | B3 có sơ đồ phòng admin; B5 có sơ đồ public theo suất; ghép trạng thái chờ TV3 |
+| Kiểm tra suất/combo và tính giá trong booking | TV2 · B4 cung cấp helper combo/tính tiền; B5 cung cấp kiểm tra suất | TV3 · D5/D6 truyền transaction, lưu snapshot giá | Ba helper đã có phía TV2. Caller và chữ ký liên module chờ TV3 tích hợp/xác nhận |
+| OpenAPI chung | TV2 cung cấp Zod, `buildCinemaOpenApi()`, `buildCatalogOpenApi()` và `buildShowtimeOpenApi()` | TV3 · D1 ghép paths/tags, bearerAuth/ApiError và cung cấp Swagger UI | Đã có schema/generator B3/B4/B5; chờ tích hợp D1 |
+| Frontend và báo cáo | TV2 cung cấp API catalog/suất; TV3 cung cấp snapshot đơn | TV2 · B8–B10 dùng khung TV4; TV4 · E4–E5 dùng snapshot báo cáo | Có API B3–B5; danh sách public/lọc theo suất B6 còn đề xuất. Báo cáo không dùng giá catalog hiện tại thay giá đã chốt của đơn |
 
 - **TV1** cung cấp middleware xác thực và `req.auth = { userId, role, cinemaId }` dự kiến. Xác thực và phân quyền trước truy vấn. Suy rạp từ phòng trong DB, kiểm tra cả phòng cũ/mới khi đổi lịch. Manager thấy 404 nếu truy cập tài nguyên ngoài rạp.
 - **TV3** sở hữu trạng thái ghế theo cặp suất–ghế. Ghép `seat-map` của TV2 với trạng thái TV3 bằng seat ID. Trong core, TV3 truyền transaction vào `getBookableShowtime({ showtimeId, trx, now })` (khóa chia sẻ suất), `getActiveCombos({ comboIds, trx })` và dùng hàm thuần `calculateSeatSubtotal({ seatTypes, seatPrices })`. Booking khóa suất trước dữ liệu giữ ghế và kiểm tra lại giờ. TV3 ghi snapshot giá của đơn. TV4 dùng snapshot khi báo cáo doanh thu.
