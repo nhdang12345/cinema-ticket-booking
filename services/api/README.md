@@ -13,7 +13,9 @@ npm.cmd run migrate -w services/api -- --env development
 npm.cmd run seed -w services/api -- --env development
 ```
 
-Khởi động PostgreSQL, chạy test, áp dụng migration vào CSDL dev rồi nạp dữ liệu mẫu. Test mặc định kiểm tra cấu hình, dữ liệu demo và health. `test:db` cần PostgreSQL và `DATABASE_URL_TEST` trỏ tới `cinema_test`. [Hướng dẫn chạy TV2](../../docs/tv2/runbook.md)
+Khởi động PostgreSQL, chạy test, áp dụng migration vào CSDL dev rồi nạp dữ liệu mẫu. Test mặc định gồm unit và HTTP không cần CSDL. `test:db` cần PostgreSQL và `DATABASE_URL_TEST` trỏ tới `cinema_test`. [Hướng dẫn chạy TV2](../../docs/tv2/runbook.md)
+
+`npm.cmd run test:coverage -w services/api` chạy cả test mặc định và test PostgreSQL, đo toàn bộ `src/**/*.js` và xuất báo cáo vào `services/api/coverage/`. Lệnh cần CSDL test giống `test:db`. Package coverage được khai báo ở gốc monorepo để Vitest đang được npm hoist tại root có thể nạp provider.
 
 ## CSDL catalog
 
@@ -39,6 +41,19 @@ Lệnh xóa catalog và các dòng ở bảng có khóa ngoại phụ thuộc, r
 | Method | Path | Mô tả |
 | --- | --- | --- |
 | GET | /health | Kiểm tra service còn sống |
+| GET | /cinemas, /cinemas/:id | Danh sách/chi tiết rạp active |
+| GET/POST | /admin/cinemas | Danh sách/tạo rạp (admin) |
+| GET/PATCH/DELETE | /admin/cinemas/:id | Chi tiết/sửa/xóa rạp (admin) |
+| GET/POST | /admin/rooms | Đọc phòng (admin/manager đúng rạp), tạo phòng (admin) |
+| GET/PATCH/DELETE | /admin/rooms/:id | Đọc phòng (admin/manager đúng rạp), sửa/xóa (admin) |
+| GET/PUT | /admin/rooms/:id/seat-map | Đọc/thay sơ đồ ghế (admin) |
+| GET | /genres, /movies, /movies/:id, /combos | Thể loại, phim/combo active; phim hỗ trợ q/genreId |
+| GET/POST | /admin/genres, /admin/movies, /admin/price-rules, /admin/combos | Danh sách/tạo catalog (admin) |
+| GET/PATCH/DELETE | Các collection catalog quản trị + /:id | Chi tiết/sửa/xóa catalog (admin) |
+
+B3: [README module](src/modules/cinemas/README.md) · [OpenAPI](../../docs/tv2/openapi-b3.json). API quản trị chờ middleware A6 của TV1 gắn `req.auth` đã xác minh; server từ chối bằng 401 khi thiếu xác thực. Test chỉ dùng auth fixture trong bộ test. Sinh/kiểm tra đặc tả bằng `npm.cmd run openapi:generate:b3 -w services/api` và `npm.cmd run openapi:check:b3 -w services/api`.
+
+B4: [README catalog](src/modules/catalog/README.md) · [OpenAPI](../../docs/tv2/openapi-b4.json). CRUD phim/thể loại/giá/combo và hai helper `calculateSeatSubtotal`/`getActiveCombos` đã có phía TV2; caller booking chờ TV3. Không có migration mới. Filter phim theo suất và lập lịch/job B5–B6 chưa triển khai. Sinh/kiểm tra đặc tả bằng `npm.cmd run openapi:generate:b4 -w services/api` và `npm.cmd run openapi:check:b4 -w services/api`.
 
 Tài liệu đầy đủ: Swagger UI (sẽ có sau task D1).
 
@@ -50,7 +65,7 @@ src/
     auth/        # TV1
     users/       # TV1
     cinemas/     # TV2
-    movies/      # TV2
+    catalog/     # TV2: phim, thể loại, bảng giá, combo và helper tính tiền
     showtimes/   # TV2
     bookings/    # TV3
     reports/     # TV4

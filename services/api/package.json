@@ -9,12 +9,16 @@
     "start": "node src/server.js",
     "test": "vitest run",
     "test:db": "vitest run --config vitest.db.config.js",
-    "test:coverage": "vitest run --coverage",
+    "test:coverage": "vitest run --config vitest.coverage.config.js --coverage",
     "migrate": "knex migrate:latest",
     "migrate:status": "knex migrate:list",
     "migrate:rollback": "knex migrate:rollback",
     "seed": "knex seed:run",
-    "seed:reset": "node scripts/reset-catalog.js"
+    "seed:reset": "node scripts/reset-catalog.js",
+    "openapi:generate:b3": "node scripts/generate-cinemas-openapi.js",
+    "openapi:check:b3": "node scripts/generate-cinemas-openapi.js --check",
+    "openapi:generate:b4": "node scripts/generate-catalog-openapi.js",
+    "openapi:check:b4": "node scripts/generate-catalog-openapi.js --check"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",
@@ -32,7 +36,6 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^5.1.2",
     "supertest": "^7.1.0",
     "vitest": "^5.1.2"
   }

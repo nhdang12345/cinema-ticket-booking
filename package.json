@@ -19,5 +19,8 @@
     "build": "npm run build --workspaces --if-present",
     "migrate": "npm run migrate -w services/api",
     "seed": "npm run seed -w services/api"
+  },
+  "devDependencies": {
+    "@vitest/coverage-v8": "5.1.2"
   }
 }

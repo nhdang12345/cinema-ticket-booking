@@ -3,6 +3,8 @@ import { createApp, logger } from './app.js';
 import { createDb } from './db.js';
 import { createRateLimiters } from './middlewares/security.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createCinemaRouter } from './modules/cinemas/router.js';
+import { createCatalogRouter } from './modules/catalog/router.js';
 
 const config = loadEnv();
 const db = createDb(config.NODE_ENV, config.DATABASE_URL);
@@ -14,6 +16,8 @@ const app = createApp({
   config,
   routes: [
     ['/api/auth', createAuthRouter({ db, config, loginLimiter })],
+    ['/', createCinemaRouter({ db })],
+    ['/', createCatalogRouter({ db })],
   ],
 });
 
