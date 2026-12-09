@@ -10,3 +10,6 @@ coverage/
 .idea/
 playwright-report/
 test-results/
+
+.vercel
+.env*
