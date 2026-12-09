@@ -83,3 +83,26 @@ Invoke-RestMethod http://localhost:4000/combos
 Route quản trị B4 chỉ nhận admin qua `req.auth` đã xác minh, hiện trả 401 khi chưa tích hợp A6. Public phim nhận `q`/`genreId`; filter theo rạp/ngày/định dạng/khung giờ thuộc B6 và hiện trả 400. Helper combo/tính tiền đã có nhưng caller booking và helper kiểm tra suất vẫn chờ TV3/B5.
 
 Khi sửa schema B4, chạy `npm.cmd run openapi:generate:b4 -w services/api` và commit diff `docs/tv2/openapi-b4.json` cùng code. CI kiểm tra đồng bộ cả B3 và B4. [README catalog](../../services/api/src/modules/catalog/README.md)
+
+## Kiểm tra API B5
+
+B5 dùng schema B1, không có migration mới và không cần reset dữ liệu dev. Sau khi PostgreSQL và `DATABASE_URL_TEST` sẵn sàng:
+
+```powershell
+npm.cmd run openapi:generate:b5 -w services/api
+npm.cmd test -w services/api
+npm.cmd run test:db -w services/api
+npm.cmd run test:coverage -w services/api
+npm.cmd run openapi:check:b5 -w services/api
+```
+
+Test B5 tạo schema tạm riêng trong `cinema_test`, kiểm tra CRUD draft, scope admin/manager, khoảng dọn phòng 15 phút, cạnh tranh lập lịch/mở bán, rollback snapshot, khóa phim/phòng/giá và helper booking lấy giờ sau khóa. Test mặc định kiểm tra schema, state machine, lifecycle job và JSON OpenAPI B5 khớp generator; `npm test` trong CI cũng chạy kiểm tra đặc tả này. Đây là hướng dẫn kiểm chứng, không khẳng định các lệnh đã chạy/pass trên workspace hiện tại.
+
+Khi API đang chạy, dùng một ID suất đã mở bán trong dữ liệu hiện có:
+
+```powershell
+Invoke-RestMethod "http://localhost:4000/showtimes/<showtime-id>"
+Invoke-RestMethod "http://localhost:4000/showtimes/<showtime-id>/seat-map"
+```
+
+Draft hoặc tài nguyên inactive nhận 404. Route quản trị vẫn cần middleware TV1 gắn `req.auth` đã xác minh; fixture test không chứng minh JWT thật đã tích hợp. Job chuyển trạng thái chạy khi khởi động và mỗi 30 giây, dừng trước khi pool DB đóng. Helper `getBookableShowtime` đã có phía TV2, caller/chữ ký cần TV3 review và tích hợp. Chưa có GET `/showtimes` hay bộ lọc B6. [README suất chiếu](../../services/api/src/modules/showtimes/README.md)
