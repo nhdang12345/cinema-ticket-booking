@@ -9,10 +9,10 @@ Import từ `services/api/src/middlewares/auth.js`:
 ### `createAuthenticate(config)`
 - Đọc `Authorization: Bearer <accessToken>`.
 - Kiểm chứng JWT bằng thuật toán **chỉ `HS256`**, kiểm tra `iss`, `aud`, `exp`.
-- Nếu hợp lệ, gán vào `req.user`:
+- Nếu hợp lệ, gán vào `req.auth` (đồng thời giữ `req.user` cho tương thích):
   ```js
-  req.user = {
-    id: string,       // UUID người dùng (sub)
+  req.auth = {
+    userId: string,   // UUID người dùng (sub)
     role: 'customer' | 'staff' | 'manager' | 'admin',
     cinemaId: string | null,
   };
@@ -20,14 +20,14 @@ Import từ `services/api/src/middlewares/auth.js`:
 - Nếu thiếu hoặc không hợp lệ → `401 UNAUTHORIZED`.
 
 ### `authorize(...roles)`
-- Kiểm tra `req.user.role` có nằm trong danh sách `roles` cho phép không.
+- Kiểm tra `req.auth.role` có nằm trong danh sách `roles` cho phép không.
 - Nếu không → `403 FORBIDDEN`.
 
 ### `scopeToCinema`
 - Đặt sau `createAuthenticate(config)` và `authorize(...)` trên các route quản trị theo cụm rạp.
 - Quy tắc gán `req.cinemaScope`:
   - `admin`: `req.cinemaScope = null` (được xem/thao tác tất cả cụm rạp).
-  - `manager`, `staff`: `req.cinemaScope = req.user.cinemaId` (nếu `cinemaId` rỗng → `403 FORBIDDEN`).
+  - `manager`, `staff`: `req.cinemaScope = req.auth.cinemaId` (nếu `cinemaId` rỗng → `403 FORBIDDEN`).
   - Vai trò khác (`customer`, v.v.): `403 FORBIDDEN`.
 
 ## 2. Quy tắc lọc `req.cinemaScope` & chống IDOR (trả 404)

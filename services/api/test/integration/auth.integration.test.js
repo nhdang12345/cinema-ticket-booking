@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import knex from 'knex';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -8,11 +9,14 @@ import { createAuthRouter } from '../../src/modules/auth/auth.routes.js';
 
 const testDbUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL_TEST;
 const ALLOWED_ORIGIN = 'http://localhost:5173';
+const schema = `tv1_auth_${randomUUID().replaceAll('-', '')}`;
 
 describe.skipIf(!testDbUrl)('Auth API Integration', () => {
+  let adminDb;
   let db;
   let app;
   let config;
+  let schemaCreated = false;
 
   beforeAll(async () => {
     config = parseEnv({
@@ -26,10 +30,20 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
       AUTH_LOGIN_RATE_LIMIT_MAX: '5',
     });
 
+    adminDb = knex({
+      client: 'pg',
+      connection: testDbUrl,
+      pool: { min: 0, max: 1 },
+    });
+    await adminDb.raw('CREATE SCHEMA ??', [schema]);
+    schemaCreated = true;
+
     db = knex({
       client: 'pg',
       connection: testDbUrl,
-      migrations: { directory: './migrations' },
+      searchPath: [schema],
+      pool: { min: 0, max: 2 },
+      migrations: { directory: './migrations', schemaName: schema },
     });
 
     await db.migrate.latest();
@@ -50,6 +64,12 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
   afterAll(async () => {
     if (db) {
       await db.destroy();
+    }
+    if (adminDb) {
+      if (schemaCreated) {
+        await adminDb.raw('DROP SCHEMA IF EXISTS ?? CASCADE', [schema]);
+      }
+      await adminDb.destroy();
     }
   });
 

@@ -9,10 +9,15 @@ import RegisterPage from '@/pages/auth/RegisterPage.jsx';
 describe('Auth pages', () => {
   it('LoginPage hiển thị lỗi validation khi submit rỗng và hiển thị lỗi từ server khi đăng nhập thất bại', async () => {
     const user = userEvent.setup();
-    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
-      ok: false,
-      status: 401,
-      json: async () => ({ error: { code: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không đúng' } }),
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+      if (String(url).includes('/refresh')) {
+        return { ok: false, status: 401, json: async () => ({ error: { code: 'UNAUTHORIZED', message: 'No session' } }) };
+      }
+      return {
+        ok: false,
+        status: 401,
+        json: async () => ({ error: { code: 'INVALID_CREDENTIALS', message: 'Email hoặc mật khẩu không đúng' } }),
+      };
     });
 
     render(

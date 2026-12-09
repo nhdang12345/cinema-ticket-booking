@@ -30,10 +30,16 @@ export function createAuthenticate(config) {
         return next(new AppError(401, 'UNAUTHORIZED', 'Token không hợp lệ'));
       }
 
-      req.user = {
-        id: payload.sub,
+      const authInfo = {
+        userId: payload.sub,
         role: payload.role,
         cinemaId: payload.cinemaId ?? null,
+      };
+      req.auth = authInfo;
+      req.user = {
+        id: authInfo.userId,
+        role: authInfo.role,
+        cinemaId: authInfo.cinemaId,
       };
       return next();
     } catch {
@@ -42,16 +48,29 @@ export function createAuthenticate(config) {
   };
 }
 
+function getAuthContext(req) {
+  if (req.auth) return req.auth;
+  if (req.user) {
+    return {
+      userId: req.user.id,
+      role: req.user.role,
+      cinemaId: req.user.cinemaId ?? null,
+    };
+  }
+  return null;
+}
+
 /**
  * Middleware phân quyền theo vai trò.
  * @param {...string} roles
  */
 export function authorize(...roles) {
   return (req, res, next) => {
-    if (!req.user) {
+    const auth = getAuthContext(req);
+    if (!auth) {
       return next(new AppError(401, 'UNAUTHORIZED', 'Chưa xác thực'));
     }
-    if (!roles.includes(req.user.role)) {
+    if (!roles.includes(auth.role)) {
       return next(new AppError(403, 'FORBIDDEN', 'Bạn không có quyền thực hiện thao tác này'));
     }
     return next();
@@ -61,24 +80,25 @@ export function authorize(...roles) {
 /**
  * Middleware giới hạn phạm vi cụm rạp:
  * - admin -> req.cinemaScope = null (xem toàn hệ thống)
- * - manager / staff -> req.cinemaScope = req.user.cinemaId (thiếu cinemaId -> 403)
+ * - manager / staff -> req.cinemaScope = auth.cinemaId (thiếu cinemaId -> 403)
  * - vai trò khác -> 403
  */
 export function scopeToCinema(req, res, next) {
-  if (!req.user) {
+  const auth = getAuthContext(req);
+  if (!auth) {
     return next(new AppError(401, 'UNAUTHORIZED', 'Chưa xác thực'));
   }
 
-  if (req.user.role === 'admin') {
+  if (auth.role === 'admin') {
     req.cinemaScope = null;
     return next();
   }
 
-  if (req.user.role === 'manager' || req.user.role === 'staff') {
-    if (!req.user.cinemaId) {
+  if (auth.role === 'manager' || auth.role === 'staff') {
+    if (!auth.cinemaId) {
       return next(new AppError(403, 'FORBIDDEN', 'Tài khoản chưa được gán cụm rạp'));
     }
-    req.cinemaScope = req.user.cinemaId;
+    req.cinemaScope = auth.cinemaId;
     return next();
   }
 

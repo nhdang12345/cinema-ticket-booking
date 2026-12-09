@@ -40,7 +40,9 @@ export default function LoginPage() {
     try {
       const data = await login(values);
       toast.success('Đăng nhập thành công');
-      if (['admin', 'manager', 'staff'].includes(data.user?.role)) {
+      if (data.user?.role === 'staff') {
+        navigate('/admin/check-in');
+      } else if (['admin', 'manager'].includes(data.user?.role)) {
         navigate('/admin');
       } else {
         navigate('/');

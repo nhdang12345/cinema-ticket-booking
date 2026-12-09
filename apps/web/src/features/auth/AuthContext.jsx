@@ -6,7 +6,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { ApiError, configureAuth } from '@/lib/api.js';
 
 const BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
+const AUTH_PREFIX = BASE_URL.endsWith('/api') ? '/auth' : '/api/auth';
 const AuthContext = createContext(null);
+let inflightRefreshPromise = null;
 
 async function authRequest(path, { method = 'POST', body, token } = {}) {
   const res = await fetch(`${BASE_URL}${path}`, {
@@ -49,23 +51,30 @@ export function AuthProvider({ children }) {
   }, []);
 
   const refresh = useCallback(async () => {
-    try {
-      const data = await authRequest('/api/auth/refresh', { method: 'POST' });
-      if (!data?.accessToken || !data?.user) {
-        clearSession();
-        return false;
-      }
-      setSession({ accessToken: data.accessToken, user: data.user });
-      return true;
-    } catch {
-      clearSession();
-      return false;
+    if (!inflightRefreshPromise) {
+      inflightRefreshPromise = (async () => {
+        try {
+          const data = await authRequest(`${AUTH_PREFIX}/refresh`, { method: 'POST' });
+          if (!data?.accessToken || !data?.user) {
+            clearSession();
+            return false;
+          }
+          setSession({ accessToken: data.accessToken, user: data.user });
+          return true;
+        } catch {
+          clearSession();
+          return false;
+        } finally {
+          inflightRefreshPromise = null;
+        }
+      })();
     }
+    return inflightRefreshPromise;
   }, [clearSession, setSession]);
 
   const login = useCallback(
     async ({ email, password }) => {
-      const data = await authRequest('/api/auth/login', {
+      const data = await authRequest(`${AUTH_PREFIX}/login`, {
         method: 'POST',
         body: { email, password },
       });
@@ -76,7 +85,7 @@ export function AuthProvider({ children }) {
   );
 
   const register = useCallback(async ({ email, password, fullName, phone }) => {
-    return authRequest('/api/auth/register', {
+    return authRequest(`${AUTH_PREFIX}/register`, {
       method: 'POST',
       body: { email, password, fullName, phone },
     });
@@ -84,7 +93,7 @@ export function AuthProvider({ children }) {
 
   const logout = useCallback(async () => {
     try {
-      await authRequest('/api/auth/logout', { method: 'POST' });
+      await authRequest(`${AUTH_PREFIX}/logout`, { method: 'POST' });
     } catch {
       // Đăng xuất phía client vẫn phải xóa phiên kể cả khi mạng lỗi
     } finally {
@@ -97,6 +106,8 @@ export function AuthProvider({ children }) {
       getToken: () => tokenRef.current,
       refresh,
     });
+    // Khôi phục phiên khi F5; inflightRefreshPromise chặn gọi trùng trong React StrictMode
+    refresh();
   }, [refresh]);
 
   const value = useMemo(

@@ -55,7 +55,8 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [], co
       autoLogging: { ignore: (req) => req.url.startsWith('/health') },
     }),
   );
-  app.use(express.json({ limit: '10kb' }));
+  app.use('/api/auth', express.json({ limit: '10kb' }));
+  app.use(express.json({ limit: '100kb' }));
   if (config) {
     const { globalLimiter } = createRateLimiters(config);
     app.use(globalLimiter);

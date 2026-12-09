@@ -31,7 +31,7 @@ function mockRes() {
 }
 
 describe('middlewares (auth, validate, security, errorHandler)', () => {
-  it('authenticate gắn req.user khi Bearer token hợp lệ', async () => {
+  it('authenticate gắn req.auth và req.user khi Bearer token hợp lệ', async () => {
     const token = await signAccessToken(
       { id: 'u-1', role: 'manager', cinema_id: 'c-1' },
       config,
@@ -41,6 +41,7 @@ describe('middlewares (auth, validate, security, errorHandler)', () => {
 
     await createAuthenticate(config)(req, {}, next);
     expect(next).toHaveBeenCalledWith();
+    expect(req.auth).toEqual({ userId: 'u-1', role: 'manager', cinemaId: 'c-1' });
     expect(req.user).toEqual({ id: 'u-1', role: 'manager', cinemaId: 'c-1' });
   });
 

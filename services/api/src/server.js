@@ -1,6 +1,7 @@
 import { loadEnv } from './config/env.js';
 import { createApp, logger } from './app.js';
 import { createDb } from './db.js';
+import { createAuthenticate } from './middlewares/auth.js';
 import { createRateLimiters } from './middlewares/security.js';
 import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createCinemaRouter } from './modules/cinemas/router.js';
@@ -16,6 +17,7 @@ const app = createApp({
   config,
   routes: [
     ['/api/auth', createAuthRouter({ db, config, loginLimiter })],
+    ['/admin', createAuthenticate(config)],
     ['/', createCinemaRouter({ db })],
     ['/', createCatalogRouter({ db })],
   ],

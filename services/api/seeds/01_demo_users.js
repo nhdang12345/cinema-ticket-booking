@@ -1,7 +1,7 @@
 import bcrypt from 'bcrypt';
 
-export const DEMO_CINEMA_A_ID = '11111111-1111-4111-8111-111111111111';
-export const DEMO_CINEMA_B_ID = '22222222-2222-4222-8222-222222222222';
+export const DEMO_CINEMA_A_ID = '21000000-0000-4000-8000-000000000001';
+export const DEMO_CINEMA_B_ID = '21000000-0000-4000-8000-000000000002';
 
 /**
  * Seed 5 tài khoản demo cho các vai trò (mật khẩu chung: Demo@1234).

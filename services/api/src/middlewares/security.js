@@ -60,6 +60,7 @@ export function createRateLimiters(config) {
   const globalLimiter = rateLimit({
     windowMs: config.RATE_LIMIT_WINDOW_MS,
     limit: config.RATE_LIMIT_MAX,
+    skip: (req) => req.path.startsWith('/health'),
     standardHeaders: true,
     legacyHeaders: false,
     handler: (req, res) => {
