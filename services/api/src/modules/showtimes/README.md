@@ -1,4 +1,4 @@
-# B5 · Suất chiếu
+# B5/B6 · Suất chiếu
 
 Module TV2 dùng `showtimes`, `showtime_prices` và các bảng catalog B1. Không thêm migration hoặc dependency. [Hợp đồng TV2](../../../../../docs/tv2/api.md) · [Thiết kế CSDL](../../../../../docs/tv2/database.md) · [OpenAPI B5](../../../../../docs/tv2/openapi-b5.json).
 
@@ -6,16 +6,22 @@ Module TV2 dùng `showtimes`, `showtime_prices` và các bảng catalog B1. Khô
 
 | Method | Path | Quyền và hành vi |
 | --- | --- | --- |
-| GET | `/admin/showtimes` | Admin hoặc manager đúng rạp; phân trang, `cinemaId/roomId/status`, sort `startsAt:asc/desc` |
+| GET | `/admin/showtimes` | Admin hoặc manager đúng rạp; phân trang, `cinemaId/roomId/status/movieId/date/format/timeFrom/timeTo`, sort `startsAt:asc/desc` |
 | POST | `/admin/showtimes` | Tạo draft với `movieId, roomId, format, startsAt` |
 | GET/PATCH/DELETE | `/admin/showtimes/:id` | Đọc theo scope; chỉ sửa/xóa draft; kiểm tra cả phòng cũ/mới |
 | PATCH | `/admin/showtimes/:id/status` | `{ status }`; một bước hợp lệ, đúng giờ; gửi lại trạng thái hiện tại không ghi lại giá |
 | GET | `/showtimes/:id` | Public đọc suất không phải draft, phim/phòng/rạp còn active; trả giá snapshot |
 | GET | `/showtimes/:id/seat-map` | Sơ đồ tĩnh, không có trạng thái giữ/đặt ghế |
 
-Danh sách public `/showtimes`, filter phim theo suất và các filter lịch nâng cao thuộc B6, chưa triển khai. Query lặp/field lạ, PATCH rỗng hoặc field do server tính trả 400. Input thời điểm có `Z` hoặc offset và được chuẩn hóa UTC mili giây trước khi lưu.
+B6 đã có GET `/showtimes` public, nhận `movieId/cinemaId/date/format/timeFrom/timeTo`, chỉ trả `on_sale` chưa tới giờ với phim/phòng/rạp active. Filter phim theo suất và filter lịch nâng cao đã có code. Query lặp/field lạ, PATCH rỗng hoặc field do server tính trả 400. Input thời điểm có `Z` hoặc offset và được chuẩn hóa UTC mili giây trước khi lưu.
 
 TV1 cần gắn middleware xác minh JWT trước router, cung cấp `req.auth = { userId, role, cinemaId }`. Router từ chối thiếu auth bằng 401, sai role bằng 403. Manager đọc/thao tác ngoài rạp nhận 404. Khi chưa tích hợp A6, server thật vẫn trả 401 cho API quản trị. Fixture xác thực chỉ tồn tại trong test.
+
+## Tìm kiếm B6
+
+Danh sách dùng `page/pageSize` mặc định 1/20, pageSize tối đa 100, sort `startsAt:asc/desc` rồi `id asc`. `date` là ngày Việt Nam; `timeFrom/timeTo` dùng HH:mm, phải đi theo cặp cùng date, gồm đầu/bỏ cuối và không qua đêm. PostgreSQL chuyển biên bằng `AT TIME ZONE 'Asia/Ho_Chi_Minh'`, không biến đổi cột starts_at hoặc phụ thuộc timezone session.
+
+Lịch admin giữ mọi trạng thái theo scope. Public list lấy một mốc giờ PostgreSQL cho count/rows, chỉ trả suất `startsAt > mốc giờ`, kể cả khi job chưa kịp chuyển trạng thái. Danh sách dùng JOIN/DTO B5, không tải giá hoặc gọi helper booking theo từng dòng. Chi tiết vẫn đọc started/completed. `now` tùy chọn ở router/service chỉ phục vụ test; production đọc đồng hồ DB.
 
 ## Lịch, khóa và snapshot
 
@@ -58,4 +64,4 @@ npm.cmd run test:coverage -w services/api
 npm.cmd run openapi:check:b5 -w services/api
 ```
 
-Test DB dùng schema tạm riêng trong `cinema_test`, kiểm tra HTTP, scope, rollback, cạnh tranh lập lịch/mở bán, khóa phim/phòng/giá và helper booking. Test mặc định kiểm tra schema, state machine, lifecycle job và OpenAPI B5 khớp generator; bước `npm test` hiện có trong CI chạy luôn kiểm tra đặc tả B5. Chưa kiểm chứng JWT thật hoặc caller booking/E2E nghiệp vụ chỉ bằng fixture test này.
+Test DB dùng schema tạm riêng trong `cinema_test`, kiểm tra HTTP, scope, rollback, cạnh tranh lập lịch/mở bán, khóa phim/phòng/giá và helper booking. Test mặc định kiểm tra schema, state machine, lifecycle job và OpenAPI B5 khớp generator; bước `npm test` hiện có trong CI chạy luôn kiểm tra đặc tả B5. B6 bổ sung `test/search.test.js` và `test/database/search.test.js` cho filter, biên thời gian, phân trang, scope và số query không tăng theo kích thước trang. Cần chạy test để xác minh; fixture không chứng minh JWT thật hoặc caller booking/E2E nghiệp vụ.

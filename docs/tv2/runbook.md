@@ -80,7 +80,7 @@ Invoke-RestMethod 'http://localhost:4000/movies?q=phim&pageSize=8'
 Invoke-RestMethod http://localhost:4000/combos
 ```
 
-Route quản trị B4 chỉ nhận admin qua `req.auth` đã xác minh, hiện trả 401 khi chưa tích hợp A6. Public phim nhận `q`/`genreId`; filter theo rạp/ngày/định dạng/khung giờ thuộc B6 và hiện trả 400. Helper combo/tính tiền đã có nhưng caller booking và helper kiểm tra suất vẫn chờ TV3/B5.
+Route quản trị B4 chỉ nhận admin qua `req.auth` đã xác minh, hiện trả 401 khi chưa tích hợp A6. Public phim nhận `q`/`genreId` và filter lịch B6. Helper combo/tính tiền B4 và helper kiểm tra suất B5 đã có phía TV2; caller booking còn chờ TV3.
 
 Khi sửa schema B4, chạy `npm.cmd run openapi:generate:b4 -w services/api` và commit diff `docs/tv2/openapi-b4.json` cùng code. CI kiểm tra đồng bộ cả B3 và B4. [README catalog](../../services/api/src/modules/catalog/README.md)
 
@@ -105,4 +105,33 @@ Invoke-RestMethod "http://localhost:4000/showtimes/<showtime-id>"
 Invoke-RestMethod "http://localhost:4000/showtimes/<showtime-id>/seat-map"
 ```
 
-Draft hoặc tài nguyên inactive nhận 404. Route quản trị vẫn cần middleware TV1 gắn `req.auth` đã xác minh; fixture test không chứng minh JWT thật đã tích hợp. Job chuyển trạng thái chạy khi khởi động và mỗi 30 giây, dừng trước khi pool DB đóng. Helper `getBookableShowtime` đã có phía TV2, caller/chữ ký cần TV3 review và tích hợp. Chưa có GET `/showtimes` hay bộ lọc B6. [README suất chiếu](../../services/api/src/modules/showtimes/README.md)
+Draft hoặc tài nguyên inactive nhận 404. Route quản trị vẫn cần middleware TV1 gắn `req.auth` đã xác minh; fixture test không chứng minh JWT thật đã tích hợp. Job chuyển trạng thái chạy khi khởi động và mỗi 30 giây, dừng trước khi pool DB đóng. Helper `getBookableShowtime` đã có phía TV2, caller/chữ ký cần TV3 review và tích hợp. B6 đã bổ sung GET `/showtimes` và bộ lọc lịch; xem hướng dẫn bên dưới. [README suất chiếu](../../services/api/src/modules/showtimes/README.md)
+
+## Kiểm tra tìm kiếm B6
+
+B6 dùng schema/index B1, không có migration/dependency mới và không reset dữ liệu dev. Từ gốc repo, sinh lại hai fragment hiện có trước khi kiểm tra:
+
+```powershell
+npm.cmd run openapi:generate:b4 -w services/api
+npm.cmd run openapi:generate:b5 -w services/api
+npm.cmd test -w services/api
+npm.cmd run test:db -w services/api
+npm.cmd run openapi:check:b4 -w services/api
+npm.cmd run openapi:check:b5 -w services/api
+npm.cmd run test:coverage -w services/api
+```
+
+Unit/HTTP B6 ở `test/search.test.js`, PostgreSQL ở `test/database/search.test.js`; DB test tự tạo/dọn schema tạm trong `cinema_test`. Có ca biên ngày/giờ Việt Nam, filter cùng suất, không trùng phim, phân trang/sort, query injection/lặp, scope manager và số query không tăng theo số dòng. Đây là hướng dẫn và phạm vi test đã viết, không khẳng định lệnh đã pass.
+
+Khi API đang chạy và đã có dữ liệu, kiểm tra public (ngày ví dụ cần đổi thành ngày có suất tương lai):
+
+```powershell
+Invoke-RestMethod 'http://localhost:4000/movies?q=phim&pageSize=8'
+Invoke-RestMethod 'http://localhost:4000/showtimes?pageSize=5&sort=startsAt:asc'
+Invoke-RestMethod 'http://localhost:4000/movies?date=2026-12-20&format=2D&timeFrom=18:00&timeTo=22:00'
+Invoke-RestMethod 'http://localhost:4000/showtimes?date=2026-12-20&format=2D&timeFrom=18:00&timeTo=22:00'
+```
+
+Kỳ vọng 200 với `{ data, pagination }`, có thể rỗng nếu không có suất phù hợp. `/showtimes?timeFrom=18:00` trả 400 vì thiếu date/timeTo; query lặp, sort lạ và ngày không hợp lệ cũng trả 400. Admin movies vẫn từ chối filter lịch, admin showtimes giữ scope và cần auth thật từ TV1.
+
+B6 cập nhật `openapi-b4.json` và `openapi-b5.json`, không tạo fragment riêng. TV3 D1 nhận hai generator/fragment cập nhật để ghép Swagger; B8/B10 dùng query/envelope hiện có. Đo EXPLAIN/index chuyên sâu thuộc B7; E2E nghiệp vụ khi frontend sẵn sàng thuộc B11.

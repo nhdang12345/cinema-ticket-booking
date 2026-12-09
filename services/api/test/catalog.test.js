@@ -99,7 +99,7 @@ describe('B4 queries and patches', () => {
     { page: ['1', '2'] }, { q: ['a', 'b'] }, { sort: 'title; DROP TABLE movies' },
     { isActive: '1' }, { genreId: 'bad' }, { cinemaId: genreId }, { date: '2030-01-01' },
     { q: 'x'.repeat(101) }, { q: ' ' }, { page: '999999999999999999999' },
-  ])('từ chối query sai hoặc filter B6 chưa triển khai: %j', (input) => {
+  ])('admin từ chối query sai và filter lịch chỉ dành cho public: %j', (input) => {
     expect(s.adminMovieQuery.safeParse(input).success).toBe(false);
   });
   it('public không nhận filter active và sort phải thuộc danh sách cho phép', () => {

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { cinemaDto, seatMapDto } from '../cinemas/schemas.js';
+import { scheduleFilters, validTimeRange } from './filters.js';
 
 const uuid = z.uuid().transform((value) => value.toLowerCase());
 export const idParams = z.strictObject({ id: uuid });
@@ -19,12 +20,16 @@ export const showtimePatch = z.strictObject(fields).partial()
 export const statusPatch = z.strictObject({ status });
 const positiveInteger = (max) => z.string().regex(/^[1-9]\d*$/)
   .transform(Number).pipe(z.number().int().max(max));
-export const adminQuery = z.strictObject({
+const listQuery = z.strictObject({
   page: positiveInteger(2147483647).prefault('1'),
   pageSize: positiveInteger(100).prefault('20'),
   sort: z.enum(['startsAt:asc', 'startsAt:desc']).default('startsAt:asc'),
-  cinemaId: uuid.optional(), roomId: uuid.optional(), status: status.optional(),
+  ...scheduleFilters, movieId: uuid.optional(),
 });
+export const publicQuery = listQuery.refine(validTimeRange,
+  { message: 'Khung giờ cần date, timeFrom và timeTo; timeFrom < timeTo' });
+export const adminQuery = listQuery.extend({ roomId: uuid.optional(), status: status.optional() })
+  .refine(validTimeRange, { message: 'Khung giờ cần date, timeFrom và timeTo; timeFrom < timeTo' });
 export const seatPriceDto = z.strictObject({
   seatType: z.enum(['standard', 'vip', 'double']), amount: z.number().int().positive().max(2147483647),
 });

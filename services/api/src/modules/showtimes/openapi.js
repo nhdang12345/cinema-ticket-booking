@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import * as s from './schemas.js';
+import { scheduleFilterDescription } from './filters.js';
 
 const jsonSchema = (schema) => z.toJSONSchema(schema, { io: 'input' });
 
@@ -26,6 +27,7 @@ export function buildShowtimeOpenApi() {
     paths[path] ??= {};
     paths[path][method] = {
       operationId, summary, tags: ['Showtimes'], parameters,
+      ...([s.publicQuery, s.adminQuery].includes(query) ? { description: scheduleFilterDescription } : {}),
       security: admin ? [{ bearerAuth: [] }] : [],
       ...(admin ? { 'x-roles': ['admin', 'manager'] } : {}),
       'x-reject-unknown-query': true,
@@ -35,13 +37,16 @@ export function buildShowtimeOpenApi() {
       responses,
     };
   }
+  add('get', '/showtimes', 'listShowtimes', 'Danh sách suất on_sale chưa tới giờ, phim/phòng/rạp active', {
+    query: s.publicQuery, dto: s.listDto,
+  });
   add('get', '/showtimes/{id}', 'getShowtime', 'Chi tiết suất công khai; ẩn draft và tài nguyên inactive', {
     dto: s.detailDto(s.showtimeDetailDto),
   });
   add('get', '/showtimes/{id}/seat-map', 'getShowtimeSeatMap', 'Sơ đồ tĩnh; trạng thái giữ/đặt ghế do TV3 cung cấp', {
     dto: s.detailDto(s.seatMapDto),
   });
-  add('get', '/admin/showtimes', 'listAdminShowtimes', 'Danh sách suất theo quyền rạp; filter cơ bản B5', {
+  add('get', '/admin/showtimes', 'listAdminShowtimes', 'Danh sách suất theo quyền rạp; lọc phim/ngày/định dạng/khung giờ', {
     admin: true, query: s.adminQuery, dto: s.listDto,
   });
   add('post', '/admin/showtimes', 'createShowtime', 'Tạo draft; kiểm tra trùng phòng và 15 phút dọn phòng', {
@@ -62,12 +67,13 @@ export function buildShowtimeOpenApi() {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'TV2 B5 - Showtime scheduling', version: '0.1.0',
-      description: 'Đặc tả B5 sinh từ Zod. Admin/manager đúng rạp; cần TV1 gắn req.auth đã xác minh. '
+      title: 'TV2 B5/B6 - Showtime scheduling and search', version: '0.1.0',
+      description: 'Đặc tả B5/B6 sinh từ Zod. Admin/manager đúng rạp; cần TV1 gắn req.auth đã xác minh. '
         + 'Một suất chiếm phòng tới endsAt + 15 phút. Chỉ sửa/xóa draft. Mở bán cần tài nguyên active, '
         + 'giờ tương lai, phòng có ghế và đủ giá cho các loại ghế trong phòng. Chốt giá cùng transaction. '
         + 'Gửi lại trạng thái hiện tại trả 200, không chốt lại giá. Chuyển started/completed phải tới giờ. '
-        + 'Job chạy lúc khởi động và mỗi 30 giây. GET /showtimes và filter nâng cao thuộc B6 chưa triển khai. '
+        + 'Job chạy lúc khởi động và mỗi 30 giây. B6 có GET /showtimes và filter lịch theo ngày/giờ Việt Nam; '
+        + 'danh sách public chỉ lấy on_sale chưa tới giờ với tài nguyên active. '
         + 'Mã 409: SHOWTIME_OVERLAP, RESOURCE_IN_USE, INVALID_SHOWTIME_TRANSITION, PRICE_RULE_MISSING, SEAT_MAP_EMPTY.',
     },
     servers: [{ url: '/' }],

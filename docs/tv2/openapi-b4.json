@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "TV2 B4 - Movies, genres, price rules and combos",
+    "title": "TV2 B4/B6 - Movies, genres, price rules and combos",
     "version": "0.1.0",
-    "description": "Đặc tả B4 sinh từ Zod. Query lặp/field lạ bị từ chối, PATCH không rỗng. URL chỉ HTTP/HTTPS, genreIds duy nhất không phân biệt hoa/thường UUID. Public chỉ đọc phim/combo active. Filter phim theo suất thuộc B6 chưa triển khai. Admin routes cần TV1 gắn req.auth đã xác minh; chưa có auth thì trả 401. Sửa/xóa giá catalog không thay snapshot showtime_prices. Xem docs/tv2/api.md cho ràng buộc lịch phim và hợp đồng helper booking."
+    "description": "Đặc tả B4/B6 sinh từ Zod. Query lặp/field lạ bị từ chối, PATCH không rỗng. URL chỉ HTTP/HTTPS, genreIds duy nhất không phân biệt hoa/thường UUID. Public chỉ đọc phim/combo active. B6 lọc phim theo cùng một suất on_sale tương lai, ngày/giờ Việt Nam. Admin routes cần TV1 gắn req.auth đã xác minh; chưa có auth thì trả 401. Sửa/xóa giá catalog không thay snapshot showtime_prices. Xem docs/tv2/api.md cho ràng buộc lịch phim và hợp đồng helper booking."
   },
   "servers": [
     {
@@ -157,7 +157,7 @@
     "/movies": {
       "get": {
         "operationId": "listMovies",
-        "summary": "Danh sách phim active; q và genreId, chưa lọc theo suất B6",
+        "summary": "Danh sách phim active; tìm tên, thể loại và lọc theo suất còn bán",
         "tags": [
           "Catalog"
         ],
@@ -218,8 +218,63 @@
               "format": "uuid",
               "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
             }
+          },
+          {
+            "name": "cinemaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "Ngày YYYY-MM-DD, năm 0001–9999, theo Asia/Ho_Chi_Minh; lấy đầu ngày, bỏ đầu ngày kế tiếp."
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2D",
+                "3D",
+                "IMAX"
+              ]
+            }
+          },
+          {
+            "name": "timeFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+              "description": "HH:mm giờ Việt Nam, gồm biên đầu; phải gửi cùng date và timeTo, timeFrom < timeTo."
+            }
+          },
+          {
+            "name": "timeTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+              "description": "HH:mm giờ Việt Nam, không gồm biên cuối; phải gửi cùng date và timeFrom, không qua đêm."
+            }
           }
         ],
+        "description": "Ngày và giờ lọc theo Asia/Ho_Chi_Minh, áp dụng trên startsAt. date lấy từ 00:00 đến trước 00:00 ngày kế tiếp. timeFrom/timeTo dùng HH:mm, phải gửi theo cặp cùng date, timeFrom < timeTo; lấy biên đầu, bỏ biên cuối, không qua đêm. Query lạ hoặc lặp trả 400. Khi có filter lịch, mọi điều kiện phải khớp cùng một suất on_sale tương lai của phim/phòng/rạp active.",
         "security": [],
         "x-reject-unknown-query": true,
         "responses": {

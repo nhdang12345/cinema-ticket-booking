@@ -30,6 +30,7 @@ export function createShowtimeRouter({ db, now }) {
   const c = createShowtimeController(createShowtimeService(db, { now }));
   const params = s.idParams;
   const query = s.emptyQuery;
+  router.get('/showtimes', validate({ query: s.publicQuery }), c.listPublicShowtimes);
   router.get('/showtimes/:id', validate({ params, query }), c.getShowtime(false));
   router.get('/showtimes/:id/seat-map', validate({ params, query }), c.getSeatMap);
   router.get('/admin/showtimes', requireOperator, validate({ query: s.adminQuery }), c.listShowtimes);
