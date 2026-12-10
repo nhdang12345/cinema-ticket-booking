@@ -83,6 +83,8 @@ services:
         fromDatabase:
           name: cinema-db
           property: connectionString
+      - key: NOTIFICATION_API_KEY
+        generateValue: true
       # TODO: chưa có SMTP thật. Service khởi động được nhưng gửi mail sẽ lỗi.
       - key: SMTP_HOST
         value: smtp.invalid
