@@ -56,13 +56,15 @@ Lệnh xóa catalog và các dòng ở bảng có khóa ngoại phụ thuộc, r
 | GET | /showtimes | Danh sách suất on_sale tương lai; filter phim/rạp/ngày/định dạng/khung giờ B6 |
 | GET | /showtimes/:id, /showtimes/:id/seat-map | Chi tiết suất công khai và sơ đồ tĩnh |
 
+B3–B6 dùng chung Swagger UI tại [localhost:4000/api/docs/](http://localhost:4000/api/docs/) và OpenAPI 3.1 tại [localhost:4000/api/openapi.json](http://localhost:4000/api/openapi.json). Khi truy cập qua SPA, dùng `/api/docs/` trên cùng origin. Swagger thêm prefix `/api` thông qua trường `servers` trong đặc tả.
+
+Chạy `npm run openapi:generate -w services/api` để xuất `services/api/openapi.generated.json` từ schema Zod hiện tại. Chạy `npm run openapi:lint` ở gốc repo để sinh lại và lint bằng Redocly như CI. Khi sửa API, cập nhật fragment OpenAPI của module và sinh lại snapshot TV2 tương ứng bằng các lệnh bên dưới.
+
 B3: [README module](src/modules/cinemas/README.md) · [OpenAPI](../../docs/tv2/openapi-b3.json). API quản trị chờ middleware A6 của TV1 gắn `req.auth` đã xác minh; server từ chối bằng 401 khi thiếu xác thực. Test chỉ dùng auth fixture trong bộ test. Sinh/kiểm tra đặc tả bằng `npm.cmd run openapi:generate:b3 -w services/api` và `npm.cmd run openapi:check:b3 -w services/api`.
 
 B4: [README catalog](src/modules/catalog/README.md) · [OpenAPI](../../docs/tv2/openapi-b4.json). CRUD phim/thể loại/giá/combo và hai helper `calculateSeatSubtotal`/`getActiveCombos` đã có phía TV2; caller booking chờ TV3. Không có migration mới. B6 đã có filter phim theo cùng một suất còn bán. Sinh/kiểm tra đặc tả bằng `npm.cmd run openapi:generate:b4 -w services/api` và `npm.cmd run openapi:check:b4 -w services/api`.
 
 B5: [README suất chiếu](src/modules/showtimes/README.md) · [OpenAPI](../../docs/tv2/openapi-b5.json). Đã triển khai lập lịch, chống trùng với 15 phút dọn phòng, mở bán/chốt giá, chuyển trạng thái và helper `getBookableShowtime`. Job chạy khi khởi động và mỗi 30 giây, được dừng trước khi đóng DB. Auth thật/caller booking còn chờ TV1/TV3. Không thêm migration hoặc dependency. B6 đã bổ sung `GET /showtimes` và filter lịch nâng cao; ngày/giờ theo `Asia/Ho_Chi_Minh`, giữ scope quản trị. Sinh/kiểm tra đặc tả bằng `npm.cmd run openapi:generate:b5 -w services/api` và `npm.cmd run openapi:check:b5 -w services/api`; test mặc định cũng kiểm tra JSON B5 khớp generator.
-
-Tài liệu đầy đủ: Swagger UI (sẽ có sau task D1).
 
 ## Cấu trúc thư mục gợi ý
 

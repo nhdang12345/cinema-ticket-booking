@@ -17,11 +17,13 @@
     "test": "npm test --workspaces --if-present",
     "lint": "npm run lint --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "openapi:lint": "npm run openapi:generate -w services/api && redocly lint --extends minimal services/api/openapi.generated.json"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.65.2",
+    "@redocly/cli": "^2.89.0",
     "@vitest/coverage-v8": "5.1.2"
   }
 }

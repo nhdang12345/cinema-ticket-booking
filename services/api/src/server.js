@@ -1,6 +1,8 @@
 import { loadConfig } from './config.js';
 import { createApp, logger } from './app.js';
+import { API_BASE_PATH } from './api-path.js';
 import { createDb } from './db.js';
+import { createOpenApiRouter } from './openapi-router.js';
 import { createCinemaRouter } from './modules/cinemas/router.js';
 import { createCatalogRouter } from './modules/catalog/router.js';
 import { createShowtimeRouter } from './modules/showtimes/router.js';
@@ -14,9 +16,10 @@ const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
   routes: [
-    ['/api', createCinemaRouter({ db })],
-    ['/api', createCatalogRouter({ db })],
-    ['/api', createShowtimeRouter({ db })],
+    [API_BASE_PATH, createOpenApiRouter()],
+    [API_BASE_PATH, createCinemaRouter({ db })],
+    [API_BASE_PATH, createCatalogRouter({ db })],
+    [API_BASE_PATH, createShowtimeRouter({ db })],
   ],
 });
 

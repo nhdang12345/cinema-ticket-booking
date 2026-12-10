@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { API_BASE_PATH } from '../../api-path.js';
 import * as s from './schemas.js';
 import { scheduleFilterDescription } from './filters.js';
 
@@ -76,7 +77,7 @@ export function buildShowtimeOpenApi() {
         + 'danh sách public chỉ lấy on_sale chưa tới giờ với tài nguyên active. '
         + 'Mã 409: SHOWTIME_OVERLAP, RESOURCE_IN_USE, INVALID_SHOWTIME_TRANSITION, PRICE_RULE_MISSING, SEAT_MAP_EMPTY.',
     },
-    servers: [{ url: '/' }],
+    servers: [{ url: API_BASE_PATH }],
     tags: [{ name: 'Showtimes', description: 'Lập lịch, mở bán và vòng đời suất chiếu' }],
     paths,
     components: {
