@@ -14,9 +14,9 @@ const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
   routes: [
-    ['/', createCinemaRouter({ db })],
-    ['/', createCatalogRouter({ db })],
-    ['/', createShowtimeRouter({ db })],
+    ['/api', createCinemaRouter({ db })],
+    ['/api', createCatalogRouter({ db })],
+    ['/api', createShowtimeRouter({ db })],
   ],
 });
 
