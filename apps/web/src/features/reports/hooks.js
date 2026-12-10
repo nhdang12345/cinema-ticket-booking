@@ -1,0 +1,62 @@
+import { useQuery } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
+import { api } from '@/lib/api.js';
+import { reportsApi } from './api.js';
+
+export const RANGE_OPTIONS = [
+  { value: '7d', days: 7, label: '7 ngày' },
+  { value: '30d', days: 30, label: '30 ngày' },
+  { value: '90d', days: 90, label: '90 ngày' },
+];
+const DEFAULT_RANGE = '30d';
+const VN_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
+
+/** Khoảng ngày theo giờ Việt Nam, tính cả hôm nay. */
+export function rangeToDates(range, now = new Date()) {
+  const days = RANGE_OPTIONS.find((option) => option.value === range)?.days ?? 30;
+  const to = VN_DATE.format(now);
+  const start = new Date(`${to}T00:00:00Z`);
+  start.setUTCDate(start.getUTCDate() - (days - 1));
+  return { from: start.toISOString().slice(0, 10), to };
+}
+
+/** Bộ lọc lưu trên URL (?range=7d&cinemaId=...) để F5 hoặc chia sẻ link vẫn giữ. */
+export function useReportFilters() {
+  const [params, setParams] = useSearchParams();
+  const rawRange = params.get('range');
+  const range = RANGE_OPTIONS.some((option) => option.value === rawRange) ? rawRange : DEFAULT_RANGE;
+  const cinemaId = params.get('cinemaId') ?? '';
+
+  const update = (key, value) =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        return next;
+      },
+      { replace: true },
+    );
+
+  return {
+    range,
+    cinemaId,
+    ...rangeToDates(range),
+    setRange: (value) => update('range', value === DEFAULT_RANGE ? '' : value),
+    setCinemaId: (value) => update('cinemaId', value),
+  };
+}
+
+/** name: 'summary' | 'revenueByDay' | 'topMovies' */
+export function useReport(name, { from, to, cinemaId }) {
+  const params = { from, to, cinemaId };
+  return useQuery({ queryKey: ['reports', name, params], queryFn: () => reportsApi[name](params) });
+}
+
+export function useCinemaOptions() {
+  return useQuery({
+    queryKey: ['cinemas', 'options'],
+    queryFn: () => api.get('/cinemas', { query: { pageSize: 100 } }).then((res) => res.data),
+    staleTime: 5 * 60_000,
+  });
+}
