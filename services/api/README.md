@@ -38,9 +38,12 @@ Lệnh xóa catalog và các dòng ở bảng có khóa ngoại phụ thuộc, r
 
 ## Endpoint
 
+Health check dùng URL đầy đủ `GET /health` để kiểm tra service còn sống và `GET /health/ready` để kiểm tra CSDL sẵn sàng; cả hai nằm ngoài prefix `/api`.
+
+Các path nghiệp vụ trong bảng dưới đây tương đối với base `/api`. Ví dụ `/movies` là `http://localhost:4000/api/movies` khi gọi trực tiếp service. SPA dùng `VITE_API_URL=/api` trong `.env` ở gốc repo và tiếp tục gọi `api.get('/movies')`. Vite, nginx trong Docker và Vercel proxy `/api/*` sang service lõi. [Cấu hình và kiểm tra proxy](../../docs/tv2/runbook.md#base-url-và-proxy-frontend)
+
 | Method | Path | Mô tả |
 | --- | --- | --- |
-| GET | /health | Kiểm tra service còn sống |
 | GET | /cinemas, /cinemas/:id | Danh sách/chi tiết rạp active |
 | GET/POST | /admin/cinemas | Danh sách/tạo rạp (admin) |
 | GET/PATCH/DELETE | /admin/cinemas/:id | Chi tiết/sửa/xóa rạp (admin) |
