@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import * as s from './schemas.js';
+import { scheduleFilterDescription } from '../showtimes/filters.js';
 
 // Fragment B4 để TV3 ghép cùng B3 vào đặc tả chung ở D1.
 export function buildCatalogOpenApi() {
@@ -31,6 +32,8 @@ export function buildCatalogOpenApi() {
     paths[path] ??= {};
     paths[path][method] = {
       operationId, summary, tags: ['Catalog'], parameters,
+      ...(query === s.publicMovieQuery ? { description: scheduleFilterDescription
+        + ' Khi có filter lịch, mọi điều kiện phải khớp cùng một suất on_sale tương lai của phim/phòng/rạp active.' } : {}),
       security: admin ? [{ bearerAuth: [] }] : [],
       ...(admin ? { 'x-roles': ['admin'] } : {}),
       'x-reject-unknown-query': true,
@@ -41,7 +44,7 @@ export function buildCatalogOpenApi() {
     };
   }
   add('get', '/genres', 'listGenres', 'Danh sách thể loại', { query: s.genreQuery, dto: s.listDto(s.genreDto) });
-  add('get', '/movies', 'listMovies', 'Danh sách phim active; q và genreId, chưa lọc theo suất B6', {
+  add('get', '/movies', 'listMovies', 'Danh sách phim active; tìm tên, thể loại và lọc theo suất còn bán', {
     query: s.publicMovieQuery, dto: s.listDto(s.movieListDto),
   });
   add('get', '/movies/{id}', 'getMovie', 'Chi tiết phim active', { dto: s.detailDto(s.movieDto) });
@@ -79,10 +82,10 @@ export function buildCatalogOpenApi() {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'TV2 B4 - Movies, genres, price rules and combos', version: '0.1.0',
-      description: 'Đặc tả B4 sinh từ Zod. Query lặp/field lạ bị từ chối, PATCH không rỗng. '
+      title: 'TV2 B4/B6 - Movies, genres, price rules and combos', version: '0.1.0',
+      description: 'Đặc tả B4/B6 sinh từ Zod. Query lặp/field lạ bị từ chối, PATCH không rỗng. '
         + 'URL chỉ HTTP/HTTPS, genreIds duy nhất không phân biệt hoa/thường UUID. '
-        + 'Public chỉ đọc phim/combo active. Filter phim theo suất thuộc B6 chưa triển khai. '
+        + 'Public chỉ đọc phim/combo active. B6 lọc phim theo cùng một suất on_sale tương lai, ngày/giờ Việt Nam. '
         + 'Admin routes cần TV1 gắn req.auth đã xác minh; chưa có auth thì trả 401. '
         + 'Sửa/xóa giá catalog không thay snapshot showtime_prices. '
         + 'Xem docs/tv2/api.md cho ràng buộc lịch phim và hợp đồng helper booking.',

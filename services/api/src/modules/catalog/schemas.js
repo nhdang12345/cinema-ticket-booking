@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { scheduleFilters, validTimeRange } from '../showtimes/filters.js';
 
 const text = (max) => z.string().trim().min(1).max(max);
 const uuid = z.uuid().transform((value) => value.toLowerCase());
@@ -52,11 +53,13 @@ const sort = (fields, initial) => z.enum(fields.flatMap((field) => [`${field}:as
   .default(initial);
 const activeFilter = z.enum(['true', 'false']).transform((value) => value === 'true').optional();
 export const genreQuery = z.strictObject({ ...pagination, sort: sort(['name'], 'name:asc') });
-export const publicMovieQuery = z.strictObject({
+const movieQuery = z.strictObject({
   ...pagination, sort: sort(['releaseDate', 'title'], 'releaseDate:desc'),
   q: text(100).optional(), genreId: uuid.optional(),
 });
-export const adminMovieQuery = publicMovieQuery.extend({ isActive: activeFilter });
+export const publicMovieQuery = movieQuery.extend(scheduleFilters).refine(validTimeRange,
+  { message: 'Khung giờ cần date, timeFrom và timeTo; timeFrom < timeTo' });
+export const adminMovieQuery = movieQuery.extend({ isActive: activeFilter });
 export const priceRuleQuery = z.strictObject({
   ...pagination, sort: sort(['amount'], 'amount:asc'), cinemaId: uuid.optional(),
   format: format.optional(), seatType: seatType.optional(), isActive: activeFilter,

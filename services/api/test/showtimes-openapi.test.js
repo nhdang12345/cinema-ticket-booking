@@ -20,11 +20,11 @@ describe('B5 OpenAPI and examples', () => {
     expect(new Set(operations.map((operation) => operation.operationId)).size).toBe(operations.length);
     expect(documents[2].components.securitySchemes).toEqual(documents[0].components.securitySchemes);
   });
-  it('8 operation có đúng security/envelope/params và schema ghi', () => {
+  it('9 operation có đúng security/envelope/params và schema ghi', () => {
     const document = buildShowtimeOpenApi();
     const operations = Object.entries(document.paths).flatMap(([path, methods]) =>
       Object.entries(methods).map(([method, operation]) => ({ path, method, operation })));
-    expect(operations).toHaveLength(8);
+    expect(operations).toHaveLength(9);
     for (const { path, method, operation } of operations) {
       const admin = path.startsWith('/admin/');
       expect(operation.security).toEqual(admin ? [{ bearerAuth: [] }] : []);
@@ -44,12 +44,15 @@ describe('B5 OpenAPI and examples', () => {
         expect(operation.requestBody.content['application/json'].schema.additionalProperties).toBe(false);
       }
     }
-    expect(document.paths).not.toHaveProperty('/showtimes');
+    expect(document.paths['/showtimes'].get.operationId).toBe('listShowtimes');
   });
-  it('chỉ quảng bá query cơ bản B5 và không nhận field do server tính', () => {
+  it('quảng bá filter B6 đúng phạm vi và không nhận field do server tính', () => {
     const paths = buildShowtimeOpenApi().paths;
     expect(paths['/admin/showtimes'].get.parameters.map((parameter) => parameter.name))
-      .toEqual(['page', 'pageSize', 'sort', 'cinemaId', 'roomId', 'status']);
+      .toEqual(['page', 'pageSize', 'sort', 'cinemaId', 'date', 'format', 'timeFrom', 'timeTo', 'movieId', 'roomId', 'status']);
+    expect(paths['/showtimes'].get.parameters.map((parameter) => parameter.name))
+      .toEqual(['page', 'pageSize', 'sort', 'cinemaId', 'date', 'format', 'timeFrom', 'timeTo', 'movieId']);
+    expect(paths['/showtimes'].get.description).toContain('timeFrom < timeTo');
     const create = paths['/admin/showtimes'].post.requestBody.content['application/json'].schema;
     expect(create.required).toEqual(['movieId', 'roomId', 'format', 'startsAt']);
     expect(create.properties).not.toHaveProperty('endsAt');
@@ -59,6 +62,8 @@ describe('B5 OpenAPI and examples', () => {
     ['showtimeCreateRequest', s.showtimeCreate], ['showtimeUpdateRequest', s.showtimePatch], ['showtimePublishRequest', s.statusPatch],
     ['showtimeCreated', s.detailDto(s.showtimeDetailDto)], ['showtimeDetail', s.detailDto(s.showtimeDetailDto)],
     ['seatMap', s.detailDto(s.seatMapDto)],
+    ['showtimeList', s.listDto],
+    ['showtimeSearchQuery', s.publicQuery], ['adminShowtimeSearchQuery', s.adminQuery],
   ])('JSON mẫu %s phù hợp schema', (name, schema) => {
     expect(schema.safeParse(examples[name]).success).toBe(true);
   });

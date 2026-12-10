@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { apiError, inUse, invalidInput, notFound } from './errors.js';
 import { comboIdsInput } from './schemas.js';
+import { applyScheduleFilters, onlyBookableShowtimes, readClock, scheduleFilters } from '../showtimes/filters.js';
 
 const genreDto = (row) => ({ id: row.id, name: row.name });
 const priceRuleDto = (row) => ({
@@ -28,7 +29,7 @@ export async function getActiveCombos({ comboIds, trx }) {
   return parsed.data.map((id) => byId.get(id));
 }
 
-export function createCatalogService(db) {
+export function createCatalogService(db, { now } = {}) {
   async function write(operation) {
     try {
       return await db.transaction(operation);
@@ -126,7 +127,7 @@ export function createCatalogService(db) {
         await trx('genres').where({ id }).del();
       });
     },
-    listMovies(input, admin = false) {
+    async listMovies(input, admin = false) {
       const query = activeQuery('movies', input, admin);
       if (input.q !== undefined) {
         const escaped = input.q.replace(/[\\%_]/g, '\\$&');
@@ -134,6 +135,14 @@ export function createCatalogService(db) {
       }
       if (input.genreId) query.whereExists(db('movie_genres')
         .select(db.raw('1')).whereColumn('movie_id', 'movies.id').where({ genre_id: input.genreId }));
+      if (!admin && Object.keys(scheduleFilters).some((key) => input[key] !== undefined)) {
+        const showtimes = db('showtimes AS s').join('rooms AS r', 'r.id', 's.room_id')
+          .join('cinemas AS c', 'c.id', 'r.cinema_id').join('movies AS m', 'm.id', 's.movie_id')
+          .select(db.raw('1')).whereColumn('s.movie_id', 'movies.id');
+        applyScheduleFilters(showtimes, input);
+        onlyBookableShowtimes(showtimes, await readClock(db, now));
+        query.whereExists(showtimes);
+      }
       return paginate(query, input, (rows) => moviesDto(db, rows, { admin }), {
         releaseDate: 'movies.release_date', title: 'movies.title',
       });

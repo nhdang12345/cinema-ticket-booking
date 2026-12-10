@@ -23,9 +23,9 @@ function validate(shape) {
   };
 }
 
-export function createCatalogRouter({ db }) {
+export function createCatalogRouter({ db, now }) {
   const router = Router();
-  const c = createCatalogController(createCatalogService(db));
+  const c = createCatalogController(createCatalogService(db, { now }));
   const params = s.idParams;
   const query = s.emptyQuery;
 

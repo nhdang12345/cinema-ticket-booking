@@ -51,9 +51,14 @@ describe('B4 published contract', () => {
     expect(count).toBe(24);
     expect(document.paths).not.toHaveProperty('/showtimes');
   });
-  it('schema phân trang và phạm vi query không quảng bá filter B6', () => {
+  it('schema quảng bá filter B6 cho public, giữ phạm vi admin', () => {
     const parameters = buildCatalogOpenApi().paths['/movies'].get.parameters;
-    expect(parameters.map((p) => p.name)).toEqual(['page', 'pageSize', 'sort', 'q', 'genreId']);
+    expect(parameters.map((p) => p.name)).toEqual(['page', 'pageSize', 'sort', 'q', 'genreId',
+      'cinemaId', 'date', 'format', 'timeFrom', 'timeTo']);
+    const operation = buildCatalogOpenApi().paths['/movies'].get;
+    expect(operation.description).toContain('timeFrom < timeTo');
+    expect(buildCatalogOpenApi().paths['/admin/movies'].get.parameters.map((p) => p.name))
+      .toEqual(['page', 'pageSize', 'sort', 'q', 'genreId', 'isActive']);
     expect(parameters.find((p) => p.name === 'pageSize').schema).toMatchObject({ default: '20' });
     const body = buildCatalogOpenApi().paths['/admin/movies'].post.requestBody.content['application/json'].schema;
     expect(body.properties.genreIds).toMatchObject({ minItems: 1, maxItems: 10, uniqueItems: true });
@@ -64,6 +69,7 @@ describe('B4 published contract', () => {
     ['genreList', s.listDto(s.genreDto)], ['movieList', s.listDto(s.movieListDto)],
     ['movieDetail', s.detailDto(s.movieDto)], ['comboList', s.listDto(s.comboDto)],
     ['priceRuleDetail', s.detailDto(s.priceRuleDto)],
+    ['movieSearchQuery', s.publicMovieQuery],
   ])('JSON mẫu %s thực sự được schema chấp nhận', (name, schema) => {
     expect(schema.safeParse(examples[name]).success).toBe(true);
   });
