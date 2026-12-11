@@ -173,3 +173,17 @@ Invoke-RestMethod 'http://localhost:4000/api/showtimes?date=2026-12-20&format=2D
 Kỳ vọng 200 với `{ data, pagination }`, có thể rỗng nếu không có suất phù hợp. `/showtimes?timeFrom=18:00` trả 400 vì thiếu date/timeTo; query lặp, sort lạ và ngày không hợp lệ cũng trả 400. Admin movies vẫn từ chối filter lịch, admin showtimes giữ scope và cần auth thật từ TV1.
 
 B6 cập nhật `openapi-b4.json` và `openapi-b5.json`, không tạo fragment riêng. TV3 D1 nhận hai generator/fragment cập nhật để ghép Swagger; B8/B10 dùng query/envelope hiện có. Đo EXPLAIN/index chuyên sâu thuộc B7; E2E nghiệp vụ khi frontend sẵn sàng thuộc B11.
+
+## Đo hiệu năng B7
+
+Khi PostgreSQL sẵn sàng và `DATABASE_URL_TEST` trỏ `cinema_test`, chạy tuần tự từ gốc repo:
+
+```powershell
+npm.cmd run test:db -w services/api
+npm.cmd run perf:catalog -w services/api -- --scale 1 --output coverage/b7/baseline-demo.json
+npm.cmd run perf:catalog -w services/api -- --scale 100 --output coverage/b7/baseline-scale100.json
+```
+
+Không cần khởi động API/Vite, migrate hoặc reset dữ liệu dev. Công cụ tự dùng schema tạm riêng và server loopback, rồi dọn khi kết thúc. Không chạy cùng test/coverage hoặc tác vụ tải khác trên cùng DB. JSON nằm trong `services/api/coverage/b7/`, được Git bỏ qua; lưu kết quả cần giữ trước khi chạy coverage vì thư mục này có thể được tạo lại.
+
+Report có SQL/bindings, plan EXPLAIN ANALYZE/BUFFERS, số query và thời gian HTTP. [Phương pháp, giới hạn và số đo trước/sau ngày 11/12/2026](performance.md). Kết quả local đã đạt mục tiêu danh sách dưới 200 ms ở hai quy mô; không tự khẳng định production hoặc tải đồng thời đạt hiệu năng tương tự. Khi so sánh thay đổi mới, giữ file baseline và dùng tên output riêng cho lượt sau.
