@@ -46,6 +46,9 @@ services:
         value: cinema-web
       - key: CORS_ORIGINS
         value: https://cinema-ticket-booking-two.vercel.app
+        # Request đi qua 2 proxy (Vercel → Render) trước khi tới Express
+      - key: TRUST_PROXY
+        value: "2"
 
   - type: web
     name: cinema-payment
@@ -63,7 +66,7 @@ services:
           name: cinema-db
           property: connectionString
       - key: CORE_WEBHOOK_URL
-        value: https://cinema-api-ezfy.onrender.com
+        value: https://cinema-api-ezfy.onrender.com/api/payments/webhook
 
   - type: web
     name: cinema-notification

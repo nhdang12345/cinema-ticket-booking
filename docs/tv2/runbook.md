@@ -47,17 +47,55 @@ Kỳ vọng lần lượt 3 rạp, 30 phim và 500 suất. Chạy lại phải g
 
 B2 đã cung cấp `seed:reset` để nạp lại dữ liệu trước khi chạy Playwright. Lệnh chỉ dùng `cinema_test`.
 
+## Base URL và proxy frontend
+
+Trong `.env` ở gốc repo, đặt biến frontend như sau; giữ nguyên các biến kết nối CSDL và cấu hình khác:
+
+```dotenv
+VITE_API_URL=/api
+```
+
+Vite đọc `.env` ở gốc repo, cần khởi động lại sau khi đổi biến. File `.env` không được commit; pull code không tự cập nhật file đã có. Chỉ đồng bộ prefix không cần migration hoặc reset dữ liệu.
+
+Khi PostgreSQL đã sẵn sàng và API đã có dữ liệu cần kiểm tra, mở hai terminal tại gốc repo. Terminal thứ nhất chạy API:
+
+```powershell
+npm.cmd run dev:api
+```
+
+Terminal thứ hai chạy frontend:
+
+```powershell
+npm.cmd run dev:web
+```
+
+Trong terminal khác, kiểm tra trực tiếp service và qua proxy Vite (dùng cổng Vite in ra nếu khác 5173):
+
+```powershell
+Invoke-RestMethod http://localhost:4000/health
+Invoke-RestMethod http://localhost:4000/health/ready
+Invoke-RestMethod 'http://localhost:4000/api/movies?pageSize=1'
+Invoke-RestMethod 'http://localhost:5173/api/movies?pageSize=1'
+```
+
+Health trả 200 khi service/DB tương ứng sẵn sàng. Hai URL phim trả 200 JSON với `{ data, pagination }`; danh sách có thể rỗng. Kiểm tra tương tự với `/api/cinemas`, `/api/genres`, `/api/combos`, `/api/showtimes?pageSize=1` trên cả hai cổng. Vite, nginx trong Docker và Vercel đều proxy `/api/*` sang service lõi, giữ nguyên prefix.
+
+SPA tiếp tục gọi `api.get('/movies')` với base `/api`, không gọi `api.get('/api/movies')`. Trong Network của trình duyệt, request phải dùng origin web và path `/api/movies`, không có `/api/api` hoặc gọi thẳng cổng 4000. URL trực tiếp cũ `http://localhost:4000/movies` phải trả 404. GET `http://localhost:4000/api/admin/movies` không token trả 401. PowerShell báo lỗi HTTP với các trường hợp 404/401 dự kiến này.
+
+Health check giữ URL đầy đủ `/health`, `/health/ready` trên service, ngoài prefix `/api`; proxy SPA hiện chỉ chuyển tiếp `/api/*`. Các path rút gọn như `/movies` hoặc `/showtimes` trong phần mô tả bên dưới tương đối với base `/api`. Tích hợp auth/refresh token của TV1 còn chờ; kiểm tra proxy không chứng minh phiên đăng nhập được khôi phục khi F5.
+
+Fragment OpenAPI B3/B4/B5 trên develop còn `servers.url: "/"`; [PR D1 #29](https://github.com/nhdang12345/cinema-ticket-booking/pull/29) đang chuẩn bị base `/api` và Swagger UI. Các lệnh `openapi:check:*` chỉ xác minh snapshot khớp generator hiện tại, không tự chứng minh base đã khớp server. Dùng URL `/api/...` khi kiểm tra API đang chạy.
+
 ## Kiểm tra API B3
 
 ```powershell
 npm.cmd test -w services/api
 npm.cmd run test:db -w services/api
 npm.cmd run openapi:check:b3 -w services/api
-npm.cmd run dev:api
-Invoke-RestMethod http://localhost:4000/cinemas
+Invoke-RestMethod http://localhost:4000/api/cinemas
 ```
 
-API public đọc rạp active đã seed. Test B3 dùng schema tạm riêng trong `cinema_test`, tự migrate và dọn sau khi chạy; không đổi dữ liệu dev. Test tích hợp gắn auth fixture để kiểm tra admin/manager. Server thật cần middleware A6 của TV1 và hiện trả 401 cho route quản trị nếu thiếu `req.auth` đã xác minh.
+Chạy API ở terminal riêng như hướng dẫn trên trước khi gọi HTTP. API public đọc rạp active đã seed. Test B3 dùng schema tạm riêng trong `cinema_test`, tự migrate và dọn sau khi chạy; không đổi dữ liệu dev. Test tích hợp gắn auth fixture để kiểm tra admin/manager. Server thật cần middleware A6 của TV1 và hiện trả 401 cho route quản trị nếu thiếu `req.auth` đã xác minh.
 
 Khi đổi schema B3, chạy `npm.cmd run openapi:generate:b3 -w services/api` và kiểm tra diff `docs/tv2/openapi-b3.json`. CI kiểm tra đặc tả khớp schema. [README module](../../services/api/src/modules/cinemas/README.md)
 
@@ -75,12 +113,12 @@ B4 dùng bảng B1, không thêm migration hoặc reset dữ liệu dev. Test t�
 Khi service đang chạy và catalog đã seed, đọc thử các endpoint public:
 
 ```powershell
-Invoke-RestMethod http://localhost:4000/genres
-Invoke-RestMethod 'http://localhost:4000/movies?q=phim&pageSize=8'
-Invoke-RestMethod http://localhost:4000/combos
+Invoke-RestMethod http://localhost:4000/api/genres
+Invoke-RestMethod 'http://localhost:4000/api/movies?q=phim&pageSize=8'
+Invoke-RestMethod http://localhost:4000/api/combos
 ```
 
-Route quản trị B4 chỉ nhận admin qua `req.auth` đã xác minh, hiện trả 401 khi chưa tích hợp A6. Public phim nhận `q`/`genreId`; filter theo rạp/ngày/định dạng/khung giờ thuộc B6 và hiện trả 400. Helper combo/tính tiền đã có nhưng caller booking và helper kiểm tra suất vẫn chờ TV3/B5.
+Route quản trị B4 chỉ nhận admin qua `req.auth` đã xác minh, hiện trả 401 khi chưa tích hợp A6. Public phim nhận `q`/`genreId` và filter lịch B6. Helper combo/tính tiền B4 và helper kiểm tra suất B5 đã có phía TV2; caller booking còn chờ TV3.
 
 Khi sửa schema B4, chạy `npm.cmd run openapi:generate:b4 -w services/api` và commit diff `docs/tv2/openapi-b4.json` cùng code. CI kiểm tra đồng bộ cả B3 và B4. [README catalog](../../services/api/src/modules/catalog/README.md)
 
@@ -101,8 +139,37 @@ Test B5 tạo schema tạm riêng trong `cinema_test`, kiểm tra CRUD draft, sc
 Khi API đang chạy, dùng một ID suất đã mở bán trong dữ liệu hiện có:
 
 ```powershell
-Invoke-RestMethod "http://localhost:4000/showtimes/<showtime-id>"
-Invoke-RestMethod "http://localhost:4000/showtimes/<showtime-id>/seat-map"
+Invoke-RestMethod "http://localhost:4000/api/showtimes/<showtime-id>"
+Invoke-RestMethod "http://localhost:4000/api/showtimes/<showtime-id>/seat-map"
 ```
 
-Draft hoặc tài nguyên inactive nhận 404. Route quản trị vẫn cần middleware TV1 gắn `req.auth` đã xác minh; fixture test không chứng minh JWT thật đã tích hợp. Job chuyển trạng thái chạy khi khởi động và mỗi 30 giây, dừng trước khi pool DB đóng. Helper `getBookableShowtime` đã có phía TV2, caller/chữ ký cần TV3 review và tích hợp. Chưa có GET `/showtimes` hay bộ lọc B6. [README suất chiếu](../../services/api/src/modules/showtimes/README.md)
+Draft hoặc tài nguyên inactive nhận 404. Route quản trị vẫn cần middleware TV1 gắn `req.auth` đã xác minh; fixture test không chứng minh JWT thật đã tích hợp. Job chuyển trạng thái chạy khi khởi động và mỗi 30 giây, dừng trước khi pool DB đóng. Helper `getBookableShowtime` đã có phía TV2, caller/chữ ký cần TV3 review và tích hợp. B6 đã bổ sung GET `/showtimes` và bộ lọc lịch; xem hướng dẫn bên dưới. [README suất chiếu](../../services/api/src/modules/showtimes/README.md)
+
+## Kiểm tra tìm kiếm B6
+
+B6 dùng schema/index B1, không có migration/dependency mới và không reset dữ liệu dev. Từ gốc repo, sinh lại hai fragment hiện có trước khi kiểm tra:
+
+```powershell
+npm.cmd run openapi:generate:b4 -w services/api
+npm.cmd run openapi:generate:b5 -w services/api
+npm.cmd test -w services/api
+npm.cmd run test:db -w services/api
+npm.cmd run openapi:check:b4 -w services/api
+npm.cmd run openapi:check:b5 -w services/api
+npm.cmd run test:coverage -w services/api
+```
+
+Unit/HTTP B6 ở `test/search.test.js`, PostgreSQL ở `test/database/search.test.js`; DB test tự tạo/dọn schema tạm trong `cinema_test`. Có ca biên ngày/giờ Việt Nam, filter cùng suất, không trùng phim, phân trang/sort, query injection/lặp, scope manager và số query không tăng theo số dòng. Đây là hướng dẫn và phạm vi test đã viết, không khẳng định lệnh đã pass.
+
+Khi API đang chạy và đã có dữ liệu, kiểm tra public (ngày ví dụ cần đổi thành ngày có suất tương lai):
+
+```powershell
+Invoke-RestMethod 'http://localhost:4000/api/movies?q=phim&pageSize=8'
+Invoke-RestMethod 'http://localhost:4000/api/showtimes?pageSize=5&sort=startsAt:asc'
+Invoke-RestMethod 'http://localhost:4000/api/movies?date=2026-12-20&format=2D&timeFrom=18:00&timeTo=22:00'
+Invoke-RestMethod 'http://localhost:4000/api/showtimes?date=2026-12-20&format=2D&timeFrom=18:00&timeTo=22:00'
+```
+
+Kỳ vọng 200 với `{ data, pagination }`, có thể rỗng nếu không có suất phù hợp. `/showtimes?timeFrom=18:00` trả 400 vì thiếu date/timeTo; query lặp, sort lạ và ngày không hợp lệ cũng trả 400. Admin movies vẫn từ chối filter lịch, admin showtimes giữ scope và cần auth thật từ TV1.
+
+B6 cập nhật `openapi-b4.json` và `openapi-b5.json`, không tạo fragment riêng. TV3 D1 nhận hai generator/fragment cập nhật để ghép Swagger; B8/B10 dùng query/envelope hiện có. Đo EXPLAIN/index chuyên sâu thuộc B7; E2E nghiệp vụ khi frontend sẵn sàng thuộc B11.

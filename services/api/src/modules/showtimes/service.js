@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { apiError, inUse, invalidInput, notFound } from '../catalog/errors.js';
 import { idParams } from './schemas.js';
 import { assertTransition, calculateEndsAt, scheduledStatus, TURNAROUND_MINUTES } from './rules.js';
+import { applyScheduleFilters, onlyBookableShowtimes, readClock } from './filters.js';
 
 function joined(trx) {
   return trx('showtimes AS s').join('rooms AS r', 'r.id', 's.room_id')
@@ -48,14 +49,6 @@ function requirePublic(row) {
   if (row.status === 'draft' || !row.room_active || !row.cinema_active || !row.movie_active) throw notFound();
 }
 
-// clock_timestamp(), khác transaction_timestamp()/now(), được lấy sau khi chờ khóa.
-async function readClock(trx, now) {
-  const value = now ? await now() : (await trx.raw('SELECT clock_timestamp() AS now')).rows[0].now;
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime())) throw new TypeError('Đồng hồ server không hợp lệ');
-  return date;
-}
-
 function unavailable() {
   return apiError(409, 'SHOWTIME_NOT_BOOKABLE', 'Suất chiếu không còn nhận đặt vé');
 }
@@ -84,6 +77,18 @@ export async function getBookableShowtime({ showtimeId, trx, now }) {
 }
 
 export function createShowtimeService(db, { now } = {}) {
+  async function paginate(query, input) {
+    const [{ total }] = await query.clone().count('* AS total');
+    const direction = input.sort.split(':')[1];
+    const rows = await selectShowtime(query).orderBy('s.starts_at', direction).orderBy('s.id')
+      .limit(input.pageSize).offset((input.page - 1) * input.pageSize);
+    return {
+      data: rows.map(toDto),
+      pagination: { page: input.page, pageSize: input.pageSize, total: Number(total),
+        totalPages: Math.ceil(Number(total) / input.pageSize) },
+    };
+  }
+
   async function write(operation) {
     try {
       return await db.transaction(operation);
@@ -139,6 +144,11 @@ export function createShowtimeService(db, { now } = {}) {
   }
 
   return {
+    async listPublicShowtimes(input) {
+      const query = applyScheduleFilters(joined(db), input);
+      onlyBookableShowtimes(query, await readClock(db, now));
+      return paginate(query, input);
+    },
     async listShowtimes(input, auth) {
       const query = joined(db);
       if (auth.role === 'manager') {
@@ -147,18 +157,11 @@ export function createShowtimeService(db, { now } = {}) {
         if (input.roomId && !await db('rooms').where({ id: input.roomId, cinema_id: auth.cinemaId }).first('id')) {
           throw notFound();
         }
-      } else if (input.cinemaId) query.where('r.cinema_id', input.cinemaId);
+      }
+      applyScheduleFilters(query, input);
       if (input.roomId) query.where('s.room_id', input.roomId);
       if (input.status) query.where('s.status', input.status);
-      const [{ total }] = await query.clone().count('* AS total');
-      const direction = input.sort.split(':')[1];
-      const rows = await selectShowtime(query).orderBy('s.starts_at', direction).orderBy('s.id')
-        .limit(input.pageSize).offset((input.page - 1) * input.pageSize);
-      return {
-        data: rows.map(toDto),
-        pagination: { page: input.page, pageSize: input.pageSize, total: Number(total),
-          totalPages: Math.ceil(Number(total) / input.pageSize) },
-      };
+      return paginate(query, input);
     },
     async getShowtime(id, auth) {
       const row = await record(db, id, auth);

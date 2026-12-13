@@ -9,21 +9,29 @@
 
 TV2 phụ trách catalog và suất chiếu trong `services/api`, sau đó làm frontend khách hàng, admin và SSR (B8–B10). TV1 phụ trách auth và phạm vi rạp. TV3 phụ trách giữ ghế, booking, thanh toán, thông báo và OpenAPI chung. TV4 phụ trách khung frontend, báo cáo và triển khai. [Yêu cầu đồ án](../../REQUIREMENTS.md) · [Phân công](../../scripts/tasks.tsv)
 
+## Base URL và tích hợp
+
+API nghiệp vụ B3–B6 dùng base `/api`. Đặt `VITE_API_URL=/api` trong `.env` ở gốc repo; frontend tiếp tục gọi `api.get('/movies')`, tạo request `/api/movies` trên cùng origin với web. Vite, nginx trong Docker và Vercel chuyển tiếp `/api/*` sang service lõi. Sau khi đổi `.env`, khởi động lại Vite. [Cấu hình và kiểm tra proxy](runbook.md#base-url-và-proxy-frontend)
+
+Các bảng endpoint TV2 ghi path tương đối với base `/api`; khi gọi trực tiếp service, dùng URL như `http://localhost:4000/api/movies`. Health check giữ `/health` và `/health/ready` ngoài base này.
+
+B3–B6 và cấu hình prefix/proxy đã merge vào `develop`. Auth thật, caller booking và Swagger UI chung vẫn chờ tích hợp. Fragment OpenAPI trên `develop` còn `servers.url: "/"`; phần sửa thành `/api` và Swagger UI nằm trong [PR D1 #29](https://github.com/nhdang12345/cinema-ticket-booking/pull/29), chưa merge. Proxy không tự khôi phục phiên đăng nhập khi F5; phần refresh token thuộc TV1.
+
 ## Cách đọc và trạng thái
 
-Đọc `database.md` để hiểu dữ liệu và ràng buộc; `api.md` để biết request/response, query, quyền và điểm phối hợp; `runbook.md` để chạy hệ thống và kiểm tra. Khi tích hợp B3–B5, đọc thêm README module và OpenAPI ở trên.
+Đọc `database.md` để hiểu dữ liệu và ràng buộc; `api.md` để biết request/response, query, quyền và điểm phối hợp; `runbook.md` để chạy hệ thống và kiểm tra. Khi tích hợp B3–B6, đọc thêm README module và OpenAPI ở trên; filter B6 nằm trong fragment B4/B5.
 
 - **Đề xuất:** hợp đồng hoặc thiết kế để trao đổi, chưa có triển khai tương ứng; không mặc định endpoint gọi được hoặc hàm import được.
 - **Đã triển khai:** có code trong nhánh đang đọc; vẫn phải xem điều kiện chạy và kết quả kiểm tra. Trạng thái này không khẳng định đã merge, deploy hoặc được các thành viên liên quan xác nhận.
 - **Chờ tích hợp:** phần đã chuẩn bị còn phụ thuộc vào thành viên/task khác. Có thể đồng thời là **đã triển khai** ở phía cung cấp.
 
-| Phần | Trạng thái code B5 | Phụ trách và bước tiếp theo |
+| Phần | Trạng thái B3–B6 | Phụ trách và bước tiếp theo |
 | --- | --- | --- |
 | C2, B1–B2: thiết kế, migration và seed catalog | Đã triển khai phần catalog; ERD ngoài catalog là đề xuất | TV2 duy trì catalog; TV1/TV3 xác nhận và triển khai bảng thuộc phần mình |
 | B3: rạp, phòng và sơ đồ ghế tĩnh | Đã triển khai; quản trị chờ tích hợp auth | TV2 cung cấp module; TV1 tích hợp A6 trước router |
 | B4: thể loại, phim, bảng giá, combo và hàm tính giá | Đã triển khai; quản trị chờ auth, helper combo/tính tiền chờ caller booking | TV2 cung cấp module; TV1 tích hợp A6, TV3 tích hợp D5/D6 |
 | B5: lập lịch, mở bán, chuyển trạng thái, chi tiết/sơ đồ public | Đã triển khai router/service/job và helper kiểm tra suất; quản trị chờ auth | TV2 cung cấp; TV1 tích hợp A6, TV3 review/tích hợp helper |
-| B6: danh sách public và lọc phim/suất nâng cao | Đề xuất; chưa triển khai | TV2 thực hiện task tiếp theo |
+| B6: danh sách public và lọc phim/suất nâng cao | Đã triển khai và merge vào develop; cần chạy kiểm chứng trên môi trường hiện tại | TV2 cung cấp; B8–B10 dùng sau, TV3 tích hợp fragment OpenAPI B4/B5 cập nhật |
 | OpenAPI B3/B4/B5 | Đã có schema và lệnh sinh/kiểm tra; chờ tích hợp tài liệu chung | TV2 cung cấp schema/fragment; TV3 tích hợp D1 và Swagger UI |
 | Booking, trạng thái ghế và báo cáo dùng dữ liệu TV2 | Đã có helper combo/tính tiền B4 và kiểm tra suất B5; trạng thái giữ/đặt ghế chờ TV3 | TV2 cung cấp dữ liệu/hàm theo hợp đồng; TV3 phụ trách D5–D7, TV4 phụ trách E4–E5 |
 | B8–B10: frontend và SSR TV2 | Đề xuất; chưa có các màn hình tương ứng | TV2 triển khai trên khung frontend TV4 |

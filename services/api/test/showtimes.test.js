@@ -43,8 +43,8 @@ describe('B5 input schemas', () => {
   it.each([
     { page: '0' }, { page: '1.5' }, { pageSize: '101' }, { pageSize: ['1', '2'] },
     { sort: 'id:asc' }, { sort: 'startsAt:desc;drop table showtimes' },
-    { date: '2030-01-10' }, { movieId: input.movieId }, { format: '2D' }, { unknown: 'x' },
-  ])('từ chối query sai hoặc filter B6 chưa triển khai: %j', (query) => {
+    { date: '2030-02-29' }, { movieId: 'bad' }, { format: '4D' }, { unknown: 'x' },
+  ])('từ chối query sai: %j', (query) => {
     expect(s.adminQuery.safeParse(query).success).toBe(false);
   });
 });
@@ -115,8 +115,9 @@ describe('B5 HTTP guards before DB', () => {
     expect((await request(admin).get('/showtimes/not-a-uuid')).status).toBe(400);
     expect((await request(admin).get(`/showtimes/${randomUUID()}/seat-map?extra=1`)).status).toBe(400);
   });
-  it('chưa có danh sách public B6', async () => {
-    expect((await request(app()).get('/showtimes')).status).toBe(404);
+  it('danh sách public kiểm chứng query trước khi truy vấn DB', async () => {
+    expect((await request(app()).get('/showtimes?status=draft')).status).toBe(400);
+    expect(db).not.toHaveBeenCalled();
   });
   it('helper booking bắt buộc dùng transaction và clock callback', async () => {
     await expect(getBookableShowtime({ showtimeId: randomUUID(), trx: db })).rejects.toMatchObject({ status: 400 });

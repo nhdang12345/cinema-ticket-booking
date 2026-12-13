@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "TV2 B5 - Showtime scheduling",
+    "title": "TV2 B5/B6 - Showtime scheduling and search",
     "version": "0.1.0",
-    "description": "Đặc tả B5 sinh từ Zod. Admin/manager đúng rạp; cần TV1 gắn req.auth đã xác minh. Một suất chiếm phòng tới endsAt + 15 phút. Chỉ sửa/xóa draft. Mở bán cần tài nguyên active, giờ tương lai, phòng có ghế và đủ giá cho các loại ghế trong phòng. Chốt giá cùng transaction. Gửi lại trạng thái hiện tại trả 200, không chốt lại giá. Chuyển started/completed phải tới giờ. Job chạy lúc khởi động và mỗi 30 giây. GET /showtimes và filter nâng cao thuộc B6 chưa triển khai. Mã 409: SHOWTIME_OVERLAP, RESOURCE_IN_USE, INVALID_SHOWTIME_TRANSITION, PRICE_RULE_MISSING, SEAT_MAP_EMPTY."
+    "description": "Đặc tả B5/B6 sinh từ Zod. Admin/manager đúng rạp; cần TV1 gắn req.auth đã xác minh. Một suất chiếm phòng tới endsAt + 15 phút. Chỉ sửa/xóa draft. Mở bán cần tài nguyên active, giờ tương lai, phòng có ghế và đủ giá cho các loại ghế trong phòng. Chốt giá cùng transaction. Gửi lại trạng thái hiện tại trả 200, không chốt lại giá. Chuyển started/completed phải tới giờ. Job chạy lúc khởi động và mỗi 30 giây. B6 có GET /showtimes và filter lịch theo ngày/giờ Việt Nam; danh sách public chỉ lấy on_sale chưa tới giờ với tài nguyên active. Mã 409: SHOWTIME_OVERLAP, RESOURCE_IN_USE, INVALID_SHOWTIME_TRANSITION, PRICE_RULE_MISSING, SEAT_MAP_EMPTY."
   },
   "servers": [
     {
@@ -17,6 +17,323 @@
     }
   ],
   "paths": {
+    "/showtimes": {
+      "get": {
+        "operationId": "listShowtimes",
+        "summary": "Danh sách suất on_sale chưa tới giờ, phim/phòng/rạp active",
+        "tags": [
+          "Showtimes"
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "1",
+              "type": "string",
+              "pattern": "^[1-9]\\d*$"
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "20",
+              "type": "string",
+              "pattern": "^[1-9]\\d*$"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "startsAt:asc",
+              "type": "string",
+              "enum": [
+                "startsAt:asc",
+                "startsAt:desc"
+              ]
+            }
+          },
+          {
+            "name": "cinemaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "Ngày YYYY-MM-DD, năm 0001–9999, theo Asia/Ho_Chi_Minh; lấy đầu ngày, bỏ đầu ngày kế tiếp."
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2D",
+                "3D",
+                "IMAX"
+              ]
+            }
+          },
+          {
+            "name": "timeFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+              "description": "HH:mm giờ Việt Nam, gồm biên đầu; phải gửi cùng date và timeTo, timeFrom < timeTo."
+            }
+          },
+          {
+            "name": "timeTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+              "description": "HH:mm giờ Việt Nam, không gồm biên cuối; phải gửi cùng date và timeFrom, không qua đêm."
+            }
+          },
+          {
+            "name": "movieId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "description": "Ngày và giờ lọc theo Asia/Ho_Chi_Minh, áp dụng trên startsAt. date lấy từ 00:00 đến trước 00:00 ngày kế tiếp. timeFrom/timeTo dùng HH:mm, phải gửi theo cặp cùng date, timeFrom < timeTo; lấy biên đầu, bỏ biên cuối, không qua đêm. Query lạ hoặc lặp trả 400.",
+        "security": [],
+        "x-reject-unknown-query": true,
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "headers": {
+              "x-request-id": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Mã request"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$schema": "https://json-schema.org/draft/2020-12/schema",
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "movieId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "roomId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "cinemaId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "format": {
+                            "type": "string",
+                            "enum": [
+                              "2D",
+                              "3D",
+                              "IMAX"
+                            ]
+                          },
+                          "startsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "endsAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z))$"
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "on_sale",
+                              "started",
+                              "completed"
+                            ]
+                          },
+                          "movie": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "durationMinutes": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "title",
+                              "durationMinutes"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "cinema": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "city": {
+                                "type": "string"
+                              },
+                              "address": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "city",
+                              "address"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "room": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "movieId",
+                          "roomId",
+                          "cinemaId",
+                          "format",
+                          "startsAt",
+                          "endsAt",
+                          "status",
+                          "movie",
+                          "cinema",
+                          "room"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "pagination": {
+                      "type": "object",
+                      "properties": {
+                        "page": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "pageSize": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "total": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "totalPages": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "page",
+                        "pageSize",
+                        "total",
+                        "totalPages"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "pagination"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "404": {
+            "$ref": "#/components/responses/ApiError"
+          },
+          "500": {
+            "$ref": "#/components/responses/ApiError"
+          }
+        }
+      }
+    },
     "/showtimes/{id}": {
       "get": {
         "operationId": "getShowtime",
@@ -370,7 +687,7 @@
     "/admin/showtimes": {
       "get": {
         "operationId": "listAdminShowtimes",
-        "summary": "Danh sách suất theo quyền rạp; filter cơ bản B5",
+        "summary": "Danh sách suất theo quyền rạp; lọc phim/ngày/định dạng/khung giờ",
         "tags": [
           "Showtimes"
         ],
@@ -419,6 +736,60 @@
             }
           },
           {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+              "description": "Ngày YYYY-MM-DD, năm 0001–9999, theo Asia/Ho_Chi_Minh; lấy đầu ngày, bỏ đầu ngày kế tiếp."
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "2D",
+                "3D",
+                "IMAX"
+              ]
+            }
+          },
+          {
+            "name": "timeFrom",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+              "description": "HH:mm giờ Việt Nam, gồm biên đầu; phải gửi cùng date và timeTo, timeFrom < timeTo."
+            }
+          },
+          {
+            "name": "timeTo",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[01]\\d|2[0-3]):[0-5]\\d$",
+              "description": "HH:mm giờ Việt Nam, không gồm biên cuối; phải gửi cùng date và timeFrom, không qua đêm."
+            }
+          },
+          {
+            "name": "movieId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
             "name": "roomId",
             "in": "query",
             "required": false,
@@ -443,6 +814,7 @@
             }
           }
         ],
+        "description": "Ngày và giờ lọc theo Asia/Ho_Chi_Minh, áp dụng trên startsAt. date lấy từ 00:00 đến trước 00:00 ngày kế tiếp. timeFrom/timeTo dùng HH:mm, phải gửi theo cặp cùng date, timeFrom < timeTo; lấy biên đầu, bỏ biên cuối, không qua đêm. Query lạ hoặc lặp trả 400.",
         "security": [
           {
             "bearerAuth": []

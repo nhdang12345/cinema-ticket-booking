@@ -20,10 +20,10 @@ const app = createApp({
   config,
   routes: [
     ['/api/auth', createAuthRouter({ db, config, loginLimiter })],
-    ['/admin', createAuthenticate(config)],
-    ['/', createCinemaRouter({ db })],
-    ['/', createCatalogRouter({ db })],
-    ['/', createShowtimeRouter({ db })],
+    ['/api/admin', createAuthenticate(config)],
+    ['/api', createCinemaRouter({ db })],
+    ['/api', createCatalogRouter({ db })],
+    ['/api', createShowtimeRouter({ db })],
   ],
 });
 

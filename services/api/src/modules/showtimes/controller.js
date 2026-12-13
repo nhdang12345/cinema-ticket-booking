@@ -5,6 +5,7 @@ export function createShowtimeController(service) {
     res.status(status).json({ data });
   };
   return {
+    listPublicShowtimes: async (req, res) => res.json(await service.listPublicShowtimes(req.input.query)),
     listShowtimes: async (req, res) => res.json(await service.listShowtimes(req.input.query, req.auth)),
     getShowtime: (admin) => detail((req) => service.getShowtime(req.input.params.id, admin ? req.auth : undefined)),
     getSeatMap: detail((req) => service.getSeatMap(req.input.params.id)),
