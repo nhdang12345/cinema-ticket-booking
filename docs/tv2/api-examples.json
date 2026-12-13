@@ -281,6 +281,15 @@
   "showtimePublishRequest": {
     "status": "on_sale"
   },
+  "showtimeUpdateRequest": {
+    "startsAt": "2030-01-10T22:00:00+07:00"
+  },
+  "showtimeEmptySeatMapError": {
+    "error": {
+      "code": "SEAT_MAP_EMPTY",
+      "message": "Phòng chưa có ghế để mở bán"
+    }
+  },
   "validationError": {
     "error": {
       "code": "VALIDATION_ERROR",

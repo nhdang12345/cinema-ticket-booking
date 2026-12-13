@@ -4,14 +4,14 @@ Theo thiết kế, `cinema_core` chứa catalog TV2, auth TV1 và booking TV3. T
 
 ## Trạng thái và trách nhiệm
 
-| Phần | Trạng thái trong nhánh B4 | Phụ trách |
+| Phần | Trạng thái code B5 | Phụ trách |
 | --- | --- | --- |
 | 11 bảng catalog trong B1 và dữ liệu demo B2 | Đã triển khai bằng migration/seed | TV2 |
 | Quy tắc sửa/xóa rạp, phòng và thay sơ đồ ghế | Đã triển khai trong service B3; quản trị chờ auth | TV2 cung cấp, TV1 tích hợp A6 |
 | CRUD thể loại/phim/giá/combo, tính tiền ghế và khóa đọc combo | Đã triển khai trong module catalog B4; quản trị chờ auth, helper chờ caller booking | TV2 cung cấp; TV1 tích hợp A6, TV3 tích hợp D5/D6 |
 | Bảng auth, booking và các FK ngoài catalog trong ERD | Đề xuất liên kết; chưa có migration tương ứng trong nhánh này | TV1 · A1 và TV3 · D5–D7 xác nhận/triển khai |
 | Bảng giao dịch/webhook và thông báo/lần thử gửi | Phác thảo, chưa có migration tương ứng trong nhánh này | TV3 · D2–D4 thiết kế chi tiết |
-| Chống trùng lịch, mở bán, snapshot giá và job chuyển trạng thái | Đề xuất hành vi B5; bảng đã có, service/job chưa triển khai | TV2 · B5; phối hợp booking với TV3 |
+| Chống trùng lịch, mở bán, snapshot giá và job chuyển trạng thái | Đã triển khai service/job B5 và test; caller booking chờ TV3 | TV2 · B5; phối hợp booking với TV3 |
 
 ERD mô tả cả thiết kế dự kiến, không khẳng định mọi bảng đã tồn tại. Kiểm tra migration của nhánh đang dùng và [trạng thái các điểm tích hợp](api.md#phối-hợp) trước khi thêm FK hoặc gọi service.
 
@@ -61,7 +61,7 @@ Trong phác thảo cho TV3, `cinema_payment` có giao dịch và các lần gử
 
 ## Lịch và transaction
 
-Các quy tắc dưới đây là thiết kế cho B5 và booking. B3 đã khóa phòng khi sửa/xóa và thay sơ đồ. B4 đã khóa phim khi sửa/xóa, chặn thay thời lượng nếu còn suất chưa hoàn thành và chặn tắt phim có suất on_sale/started. Helper combo B4 giữ khóa chia sẻ đến khi transaction của caller kết thúc. Phần lập lịch, mở bán, job và caller booking vẫn cần được TV2/TV3 triển khai, kiểm thử theo cùng giao thức.
+Các quy tắc dưới đây đã có phần cung cấp B5; caller booking còn chờ TV3 review/tích hợp. B3 khóa phòng khi sửa/xóa và thay sơ đồ. B4 khóa phim khi sửa/xóa, chặn thay thời lượng nếu còn suất chưa hoàn thành và chặn tắt phim có suất on_sale/started. Helper combo B4 và helper suất B5 giữ khóa chia sẻ đến khi transaction của caller kết thúc. Bộ test PostgreSQL kiểm tra lịch, snapshot, rollback và cạnh tranh khóa; xem runbook để chạy trên môi trường của từng thành viên.
 
 - Một suất chiếm phòng trong `[starts_at, ends_at + 15 phút)`. Hai khoảng chạm biên được phép. Với suất mới, có trùng khi `old_start < new_end + 15 phút` và `old_end + 15 phút > new_start`.
 - Các thao tác đổi lịch, thay sơ đồ hoặc mở bán khóa hàng phòng trước. Khi chuyển phòng, khóa theo thứ tự ID rồi khóa và đọc lại suất trước khi ghi. Khi kiểm tra active hay thời lượng phim, giữ khóa chia sẻ trên dữ liệu cha tương ứng. Kiểm tra thời hạn bán bằng thời gian server sau khi lấy khóa.
@@ -69,6 +69,8 @@ Các quy tắc dưới đây là thiết kế cho B5 và booking. B3 đã khóa 
 - Giá theo rạp × định dạng × loại ghế. Ghế đôi là một đơn vị bán với sức chứa 2 và đơn giá cho cả cặp. TV3 dùng giá đã chốt theo suất và lưu đơn giá combo tại lúc đặt.
 - Khi B5 đọc active/thời lượng phim hoặc bảng giá để ghi lịch/snapshot, giữ khóa chia sẻ trên phim/các rule được dùng đến hết transaction. B4 sửa/xóa rule không cập nhật `showtime_prices`; cập nhật phim completed không sửa giờ kết thúc lịch cũ. Helper `getActiveCombos` khóa các combo theo ID tăng dần; TV3 ghi snapshot đơn trước khi thả khóa.
 - Giữ ID ghế sau khi phòng từng mở bán. Suất đã mở bán giữ lịch và giá. Job chạy khi khởi động và mỗi 30 giây để chuyển `on_sale → started → completed` theo giờ bắt đầu/kết thúc, kể cả khi phải bắt kịp nhiều bước. Dừng job khi shutdown. Booking kiểm tra cả trạng thái lẫn thời hạn bán.
+- B5 đọc lại suất sau khi khóa phòng cũ/mới. Nếu phòng đã bị request khác thay đổi trong lúc chờ, trả 409 `RESOURCE_IN_USE` thay vì lấy thêm khóa trái thứ tự. Mở bán giữ khóa chia sẻ rule giá theo ID tăng dần và lấy `clock_timestamp()` sau khi đợi khóa; snapshot và status được ghi cùng transaction.
+- Helper booking chỉ khóa chia sẻ hàng suất, không lấy khóa phòng sau đó. `now` tùy chọn là callback cho test; production lấy giờ PostgreSQL sau khóa. TV3 kiểm tra lại giờ sau các lần chờ khóa hold/đơn trước khi ghi quyết định. Job dùng `SKIP LOCKED`, bỏ qua suất đang được transaction khác giữ và bắt kịp ở lượt sau.
 
 ## Index và đo hiệu năng
 

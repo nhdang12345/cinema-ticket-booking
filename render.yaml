@@ -1,0 +1,89 @@
+databases:
+  - name: cinema-db
+    plan: free
+    region: singapore
+    databaseName: cinema
+    user: cinema
+    postgresMajorVersion: "17"
+
+envVarGroups:
+  - name: cinema-shared
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # Dùng chung giữa payment (ký) và api (xác minh) nên phải nằm trong group
+      - key: PAYMENT_WEBHOOK_SECRET
+        generateValue: true
+
+services:
+  - type: web
+    name: cinema-api
+    runtime: node
+    plan: free
+    region: singapore
+    branch: develop
+    buildCommand: npm ci
+    startCommand: >-
+      npm run migrate -w services/api &&
+      if [ "$SEED_ON_START" = "true" ]; then npm run seed -w services/api; fi &&
+      npm run start -w services/api
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: cinema-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cinema-db
+          property: connectionString
+      - key: SEED_ON_START
+        value: "false"
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_ISSUER
+        value: cinema-api
+      - key: JWT_AUDIENCE
+        value: cinema-web
+      - key: CORS_ORIGINS
+        value: https://cinema-ticket-booking-two.vercel.app
+
+  - type: web
+    name: cinema-payment
+    runtime: node
+    plan: free
+    region: singapore
+    branch: develop
+    buildCommand: npm ci
+    startCommand: npm run start -w services/payment
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: cinema-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cinema-db
+          property: connectionString
+      - key: CORE_WEBHOOK_URL
+        value: https://cinema-api-ezfy.onrender.com
+
+  - type: web
+    name: cinema-notification
+    runtime: node
+    plan: free
+    region: singapore
+    branch: develop
+    buildCommand: npm ci
+    startCommand: npm run start -w services/notification
+    healthCheckPath: /health
+    envVars:
+      - fromGroup: cinema-shared
+      - key: DATABASE_URL
+        fromDatabase:
+          name: cinema-db
+          property: connectionString
+      # TODO: chưa có SMTP thật. Service khởi động được nhưng gửi mail sẽ lỗi.
+      - key: SMTP_HOST
+        value: smtp.invalid
+      - key: SMTP_PORT
+        value: "587"
+      - key: MAIL_FROM
+        value: Cinema <no-reply@cinema.local>

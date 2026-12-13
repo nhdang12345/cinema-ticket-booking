@@ -38,6 +38,7 @@ async function authRequest(path, { method = 'POST', body, token } = {}) {
  */
 export function AuthProvider({ children }) {
   const [session, setSessionState] = useState(null);
+  const [isInitializing, setIsInitializing] = useState(true);
   const tokenRef = useRef(null);
 
   const setSession = useCallback((nextSession) => {
@@ -102,18 +103,25 @@ export function AuthProvider({ children }) {
   }, [clearSession]);
 
   useEffect(() => {
+    let active = true;
     configureAuth({
       getToken: () => tokenRef.current,
       refresh,
     });
     // Khôi phục phiên khi F5; inflightRefreshPromise chặn gọi trùng trong React StrictMode
-    refresh();
+    refresh().finally(() => {
+      if (active) setIsInitializing(false);
+    });
+    return () => {
+      active = false;
+    };
   }, [refresh]);
 
   const value = useMemo(
     () => ({
       user: session?.user ?? null,
       isAuthenticated: Boolean(session),
+      isInitializing,
       setSession,
       clearSession,
       login,
@@ -121,7 +129,7 @@ export function AuthProvider({ children }) {
       refresh,
       logout,
     }),
-    [session, setSession, clearSession, login, register, refresh, logout],
+    [session, isInitializing, setSession, clearSession, login, register, refresh, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

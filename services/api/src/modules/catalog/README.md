@@ -32,7 +32,7 @@ TV1 gắn middleware xác thực trước `createCatalogRouter({ db })`, cung c�
 
 `getActiveCombos({ comboIds, trx })` từ `service.js` yêu cầu transaction Knex của caller. UUID phải hợp lệ và không trùng; mảng rỗng hợp lệ. Hàm khóa chia sẻ các combo theo ID tăng dần, trả DTO public theo thứ tự ID trong input và giữ khóa đến khi caller commit/rollback. Thiếu hoặc inactive một combo trả 404, không trả kết quả một phần. TV3 kiểm tra số lượng, dùng giá trả về và ghi snapshot đơn ngay trong transaction đó.
 
-Hai helper đã có phía TV2; chưa có caller booking và chưa xác nhận tích hợp D5/D6. `getBookableShowtime` vẫn là đề xuất B5. Quy tắc khóa suất trước dữ liệu giữ ghế và helper combo cần được TV3 tuân thủ khi tích hợp.
+Hai helper catalog đã có phía TV2; chưa có caller booking và chưa xác nhận tích hợp D5/D6. B5 đã cung cấp `getBookableShowtime` trong [module suất chiếu](../showtimes/README.md), chờ TV3 review/tích hợp. Quy tắc khóa suất trước dữ liệu giữ ghế và helper combo cần được TV3 tuân thủ khi tích hợp.
 
 ## Kiểm tra và OpenAPI
 

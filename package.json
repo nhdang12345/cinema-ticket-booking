@@ -18,9 +18,12 @@
     "lint": "npm run lint --workspaces --if-present",
     "build": "npm run build --workspaces --if-present",
     "migrate": "npm run migrate -w services/api",
-    "seed": "npm run seed -w services/api"
+    "seed": "npm run seed -w services/api",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.65.2",
     "@vitest/coverage-v8": "5.1.2"
   }
 }

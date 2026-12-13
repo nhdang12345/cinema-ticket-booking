@@ -18,7 +18,9 @@
     "openapi:generate:b3": "node scripts/generate-cinemas-openapi.js",
     "openapi:check:b3": "node scripts/generate-cinemas-openapi.js --check",
     "openapi:generate:b4": "node scripts/generate-catalog-openapi.js",
-    "openapi:check:b4": "node scripts/generate-catalog-openapi.js --check"
+    "openapi:check:b4": "node scripts/generate-catalog-openapi.js --check",
+    "openapi:generate:b5": "node scripts/generate-showtimes-openapi.js",
+    "openapi:check:b5": "node scripts/generate-showtimes-openapi.js --check"
   },
   "dependencies": {
     "bcrypt": "^6.0.0",

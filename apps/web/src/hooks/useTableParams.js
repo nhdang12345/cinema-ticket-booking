@@ -4,10 +4,20 @@ const MAX_PAGE_SIZE = 100; // khớp giới hạn pageSize ≤ 100 của backend
 
 /**
  * Lưu trạng thái bảng (trang, sắp xếp, bộ lọc) trên URL: F5 hay gửi link vẫn giữ nguyên.
- * `query` là object gửi thẳng lên API: { page, pageSize, sort: 'title:asc', ...filters }.
- * Định dạng `sort` cần khớp hợp đồng API của nhóm (TV3 phụ trách OpenAPI).
+ *
+ * API backend trả 400 nếu query có tham số lạ, nên CHỈ các filter khai báo trong
+ * `allowedFilters` mới được đưa vào `query` gửi lên API (tham số khác trên URL bị bỏ qua).
+ *
+ * Ví dụ trang quản lý phim:
+ *   const table = useTableParams({
+ *     allowedFilters: ['q', 'genreId', 'isActive'],
+ *     defaultSort: { key: 'releaseDate', dir: 'desc' },
+ *   });
+ *   api.get('/admin/movies', { query: table.query })
+ *
+ * `defaultSort.key` phải nằm trong danh sách sort mà API cho phép (xem OpenAPI của module).
  */
-export function useTableParams({ defaultPageSize = 20, defaultSort } = {}) {
+export function useTableParams({ defaultPageSize = 20, defaultSort, allowedFilters = [] } = {}) {
   const [params, setParams] = useSearchParams();
 
   const page = Math.max(1, Number(params.get('page')) || 1);
@@ -19,8 +29,9 @@ export function useTableParams({ defaultPageSize = 20, defaultSort } = {}) {
   const sort = sortKey ? { key: sortKey, dir: sortDir } : undefined;
 
   const filters = {};
-  for (const [key, value] of params) {
-    if (!['page', 'pageSize', 'sort', 'dir'].includes(key)) filters[key] = value;
+  for (const key of allowedFilters) {
+    const value = params.get(key);
+    if (value !== null && value !== '') filters[key] = value;
   }
 
   function update(patch) {
