@@ -7,6 +7,12 @@ import DashboardPage from '@/pages/admin/DashboardPage.jsx';
 import { rangeToDates } from '@/features/reports/hooks.js';
 import { mockRevenueByDay, mockSummary } from '@/features/reports/mock.js';
 
+const authState = vi.hoisted(() => ({ user: { role: 'admin' } }));
+vi.mock('@/features/auth/AuthContext.jsx', async (importOriginal) => ({
+  ...(await importOriginal()),
+  useAuth: () => authState,
+}));
+
 beforeAll(() => {
   // Recharts cần ResizeObserver, jsdom không có sẵn
   globalThis.ResizeObserver ??= class {
@@ -15,7 +21,10 @@ beforeAll(() => {
     disconnect() {}
   };
 });
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  authState.user = { role: 'admin' };
+});
 
 function renderPage(url = '/admin') {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
@@ -71,5 +80,13 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('button', { name: '7 ngày' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(screen.getByRole('button', { name: '90 ngày' }));
     expect(screen.getByRole('button', { name: '90 ngày' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('manager không thấy ô chọn rạp và không gọi danh sách rạp', async () => {
+    authState.user = { role: 'manager', cinemaId: 'c1' };
+    renderPage('/admin?cinemaId=c2');
+    expect(await screen.findByText('Phim mẫu 01')).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Rạp' })).not.toBeInTheDocument();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 });

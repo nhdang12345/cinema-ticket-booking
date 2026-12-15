@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router';
 import { api } from '@/lib/api.js';
 import { reportsApi } from './api.js';
+import { useAuth } from '@/features/auth/AuthContext.jsx';
 
 export const RANGE_OPTIONS = [
   { value: '7d', days: 7, label: '7 ngày' },
@@ -20,12 +21,15 @@ export function rangeToDates(range, now = new Date()) {
   return { from: start.toISOString().slice(0, 10), to };
 }
 
-/** Bộ lọc lưu trên URL (?range=7d&cinemaId=...) để F5 hoặc chia sẻ link vẫn giữ. */
+/** Bộ lọc lưu trên URL (?range=7d&cinemaId=...) để F5 hoặc chia sẻ link vẫn giữ.
+ *  Manager chỉ xem rạp của mình (API tự giới hạn theo cinemaScope) nên bỏ qua cinemaId trên URL. */
 export function useReportFilters() {
+  const { user } = useAuth();
+  const canPickCinema = user?.role !== 'manager';
   const [params, setParams] = useSearchParams();
   const rawRange = params.get('range');
   const range = RANGE_OPTIONS.some((option) => option.value === rawRange) ? rawRange : DEFAULT_RANGE;
-  const cinemaId = params.get('cinemaId') ?? '';
+  const cinemaId = canPickCinema ? (params.get('cinemaId') ?? '') : '';
 
   const update = (key, value) =>
     setParams(
@@ -41,6 +45,7 @@ export function useReportFilters() {
   return {
     range,
     cinemaId,
+    canPickCinema,
     ...rangeToDates(range),
     setRange: (value) => update('range', value === DEFAULT_RANGE ? '' : value),
     setCinemaId: (value) => update('cinemaId', value),
@@ -53,10 +58,11 @@ export function useReport(name, { from, to, cinemaId }) {
   return useQuery({ queryKey: ['reports', name, params], queryFn: () => reportsApi[name](params) });
 }
 
-export function useCinemaOptions() {
+export function useCinemaOptions({ enabled = true } = {}) {
   return useQuery({
     queryKey: ['cinemas', 'options'],
     queryFn: () => api.get('/cinemas', { query: { pageSize: 100 } }).then((res) => res.data),
     staleTime: 5 * 60_000,
+    enabled,
   });
 }
