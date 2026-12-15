@@ -23,7 +23,7 @@ function navClass({ isActive }) {
 }
 
 export default function CustomerLayout() {
-  const { user, isAuthenticated, clearSession } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const [open, setOpen] = useState(false);
 
   const links = (onNavigate) =>
@@ -71,7 +71,7 @@ export default function CustomerLayout() {
                   </Button>
                 )}
                 <span className="hidden text-sm sm:inline">{user.fullName}</span>
-                <Button variant="ghost" size="sm" onClick={clearSession}>
+                <Button variant="ghost" size="sm" onClick={logout}>
                   Đăng xuất
                 </Button>
               </>
