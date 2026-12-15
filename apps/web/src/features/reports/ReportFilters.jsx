@@ -1,9 +1,8 @@
 import { formatDay } from './format.js';
 import { RANGE_OPTIONS, useCinemaOptions } from './hooks.js';
 
-// TODO(sau A1): manager chỉ xem rạp của mình -> ẩn ô chọn rạp khi role === 'manager'.
 export function ReportFilters({ filters }) {
-  const cinemas = useCinemaOptions();
+  const cinemas = useCinemaOptions({ enabled: filters.canPickCinema });
 
   return (
     <div className="flex flex-wrap items-end gap-4">
@@ -29,22 +28,24 @@ export function ReportFilters({ filters }) {
         </div>
       </fieldset>
 
-      <label className="flex flex-col gap-1 text-sm font-medium">
-        Rạp
-        <select
-          value={filters.cinemaId}
-          onChange={(event) => filters.setCinemaId(event.target.value)}
-          disabled={cinemas.isLoading}
-          className="h-9 min-w-48 rounded-md border bg-background px-3 text-sm font-normal"
-        >
-          <option value="">Tất cả rạp</option>
-          {cinemas.data?.map((cinema) => (
-            <option key={cinema.id} value={cinema.id}>
-              {cinema.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {filters.canPickCinema && (
+        <label className="flex flex-col gap-1 text-sm font-medium">
+          Rạp
+          <select
+            value={filters.cinemaId}
+            onChange={(event) => filters.setCinemaId(event.target.value)}
+            disabled={cinemas.isLoading}
+            className="h-9 min-w-48 rounded-md border bg-background px-3 text-sm font-normal"
+          >
+            <option value="">Tất cả rạp</option>
+            {cinemas.data?.map((cinema) => (
+              <option key={cinema.id} value={cinema.id}>
+                {cinema.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
 
       <p className="pb-2 text-sm text-muted-foreground">
         Từ {formatDay(filters.from)} đến {formatDay(filters.to)}
