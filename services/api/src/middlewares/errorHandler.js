@@ -21,7 +21,6 @@ export function errorHandler(err, req, res, next) {
   }
 
   if (status >= 500 || typeof status !== 'number') {
-    status = 500;
     req.log?.error({ err }, 'Unhandled error');
     return res.status(500).json({
       error: {

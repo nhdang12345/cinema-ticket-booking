@@ -51,10 +51,11 @@ describe('B6 public/admin query boundaries', () => {
     expect(publicQuery.parse({ movieId }).movieId).toBe(movieId);
     expect(adminQuery.parse({ ...filters, movieId, status: 'draft', roomId: randomUUID() }).status).toBe('draft');
   });
-  it.each(['/showtimes?date=2030-02-29', '/showtimes?format=2D&format=3D',
+  it.each([
+    '/showtimes?date=2030-02-29', '/showtimes?format=2D&format=3D',
     '/movies?date=2030-01-10&timeFrom=18:00', '/movies?timeFrom=18:00&timeTo=22:00',
-    '/movies?cinemaId=bad', '/movies?sort=title:asc;DROP', '/showtimes?movieId=bad'])
-  ('HTTP 400 trước khi gọi DB: %s', async (path) => {
+    '/movies?cinemaId=bad', '/movies?sort=title:asc;DROP', '/showtimes?movieId=bad',
+  ])('HTTP 400 trước khi gọi DB: %s', async (path) => {
     const db = vi.fn(() => { throw new Error('Không được truy vấn DB'); });
     const app = createApp({ routes: [
       ['/', createCatalogRouter({ db })], ['/', createShowtimeRouter({ db })],
