@@ -1,0 +1,171 @@
+import { randomUUID } from 'node:crypto';
+import bcrypt from 'bcrypt';
+import { AppError } from '../../utils/errors.js';
+import { toSafeUser } from './auth.schemas.js';
+import { generateRefreshToken, hashRefreshToken, signAccessToken } from './auth.tokens.js';
+
+// Hash giả hợp lệ để chống timing attack khi email không tồn tại
+const DUMMY_BCRYPT_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8h7rY8wN0oY3bP7E9l6u1J6k9z8e5W';
+
+/**
+ * @param {{ db: import('knex').Knex, repo: ReturnType<import('./auth.repository.js').createAuthRepository>, config: any }} deps
+ */
+export function createAuthService({ db, repo, config }) {
+  function getRefreshExpiresAt() {
+    return new Date(Date.now() + config.JWT_REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
+  }
+
+  return {
+    /**
+     * Đăng ký tài khoản mới. Luôn gán role = 'customer', bỏ qua role client gửi lên.
+     */
+    async register({ email, password, fullName, phone }) {
+      const existing = await repo.findUserByEmail(email);
+      if (existing) {
+        throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email đã được sử dụng');
+      }
+
+      const passwordHash = await bcrypt.hash(password, config.BCRYPT_COST);
+      try {
+        const user = await repo.createUser({ email, passwordHash, fullName, phone });
+        return { user: toSafeUser(user) };
+      } catch (err) {
+        if (err?.code === '23505') {
+          throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email đã được sử dụng');
+        }
+        throw err;
+      }
+    },
+
+    /**
+     * Đăng nhập: luôn thực hiện bcrypt.compare kể cả khi email không tồn tại.
+     */
+    async login({ email, password }) {
+      const user = await repo.findUserByEmail(email);
+      const hashToCompare = user ? user.password_hash : DUMMY_BCRYPT_HASH;
+      const passwordOk = await bcrypt.compare(password, hashToCompare);
+
+      if (!user || !passwordOk) {
+        throw new AppError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng');
+      }
+
+      if (user.locked_at) {
+        throw new AppError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khóa');
+      }
+
+      if (config.REQUIRE_EMAIL_VERIFICATION && !user.email_verified_at) {
+        throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Tài khoản chưa xác thực email');
+      }
+
+      const rawRefreshToken = generateRefreshToken();
+      const tokenHash = hashRefreshToken(rawRefreshToken);
+      const familyId = randomUUID();
+
+      await repo.insertRefreshToken({
+        userId: user.id,
+        familyId,
+        tokenHash,
+        expiresAt: getRefreshExpiresAt(),
+      });
+
+      const accessToken = await signAccessToken(user, config);
+      return {
+        accessToken,
+        rawRefreshToken,
+        user: toSafeUser(user),
+      };
+    },
+
+    /**
+     * Xoay vòng refresh token:
+     * - Nếu phát hiện dùng lại token cũ (used_at != null hoặc revoked_at != null):
+     *   thu hồi cả họ token bên trong transaction và KHÔNG ném lỗi trong transaction
+     *   để đảm bảo việc thu hồi được commit, sau đó mới ném 401 ra ngoài.
+     */
+    async refresh(rawRefreshToken) {
+      if (!rawRefreshToken || typeof rawRefreshToken !== 'string') {
+        throw new AppError(401, 'UNAUTHORIZED', 'Thiếu refresh token');
+      }
+
+      const tokenHash = hashRefreshToken(rawRefreshToken);
+      const now = new Date();
+
+      const outcome = await db.transaction(async (trx) => {
+        const tokenRow = await repo.findRefreshTokenByHashForUpdate(tokenHash, trx);
+        if (!tokenRow) {
+          return { status: 'INVALID' };
+        }
+
+        if (tokenRow.revoked_at !== null || tokenRow.used_at !== null) {
+          await repo.revokeTokenFamily(tokenRow.family_id, now, trx);
+          return { status: 'REUSE_DETECTED' };
+        }
+
+        if (new Date(tokenRow.expires_at) <= now) {
+          return { status: 'EXPIRED' };
+        }
+
+        const user = await repo.findUserById(tokenRow.user_id, trx);
+        if (!user || user.locked_at) {
+          await repo.revokeTokenFamily(tokenRow.family_id, now, trx);
+          return { status: 'USER_INVALID' };
+        }
+
+        const nextRawRefreshToken = generateRefreshToken();
+        const nextTokenHash = hashRefreshToken(nextRawRefreshToken);
+        const inserted = await repo.insertRefreshToken(
+          {
+            userId: user.id,
+            familyId: tokenRow.family_id,
+            tokenHash: nextTokenHash,
+            expiresAt: getRefreshExpiresAt(),
+          },
+          trx,
+        );
+        await repo.markRefreshTokenUsed(tokenRow.id, inserted.id, now, trx);
+
+        return {
+          status: 'OK',
+          user,
+          rawRefreshToken: nextRawRefreshToken,
+        };
+      });
+
+      if (outcome.status !== 'OK') {
+        throw new AppError(401, 'UNAUTHORIZED', 'Refresh token không hợp lệ hoặc đã hết hạn');
+      }
+
+      const accessToken = await signAccessToken(outcome.user, config);
+      return {
+        accessToken,
+        rawRefreshToken: outcome.rawRefreshToken,
+        user: toSafeUser(outcome.user),
+      };
+    },
+
+    /**
+     * Đăng xuất idempotent: thu hồi họ token nếu có cookie hợp lệ.
+     */
+    async logout(rawRefreshToken) {
+      if (!rawRefreshToken || typeof rawRefreshToken !== 'string') {
+        return;
+      }
+      const tokenHash = hashRefreshToken(rawRefreshToken);
+      const tokenRow = await repo.findRefreshTokenByHash(tokenHash);
+      if (tokenRow) {
+        await repo.revokeTokenFamily(tokenRow.family_id, new Date());
+      }
+    },
+
+    /**
+     * Lấy thông tin người dùng hiện tại.
+     */
+    async getMe(userId) {
+      const user = await repo.findUserById(userId);
+      if (!user || user.locked_at) {
+        throw new AppError(401, 'UNAUTHORIZED', 'Tài khoản không hợp lệ hoặc đã bị khóa');
+      }
+      return { user: toSafeUser(user) };
+    },
+  };
+}

@@ -24,7 +24,11 @@ Các route/filter B3–B6 dưới đây đã có code. Auth, helper booking và 
 
 ## Quy ước
 
-- Dùng `VITE_API_URL` và các path dưới đây. ID là chuỗi UUID, field JSON dùng camelCase. Thời điểm request có `Z` hoặc offset, response dùng UTC ISO 8601. Ngày và giờ lọc theo `Asia/Ho_Chi_Minh`.
+- Base API nghiệp vụ là `/api`. Các path trong bảng API dưới đây tương đối với base này: `/movies` tương ứng URL đầy đủ `/api/movies`, `/admin/movies` tương ứng `/api/admin/movies`.
+- SPA dùng `VITE_API_URL=/api` trong `.env` ở gốc repo và tiếp tục gọi `api.get('/movies')`; không truyền thêm `/api` vào path của client. Gọi trực tiếp service dùng `http://localhost:4000/api/movies`. Vite, nginx trong Docker và Vercel proxy `/api/*` sang service lõi. [Hướng dẫn cấu hình](runbook.md#base-url-và-proxy-frontend)
+- Health check dùng URL đầy đủ `/health`, `/health/ready` trên service, ngoài base `/api`; không gọi qua client nghiệp vụ có base `/api`.
+- Fragment OpenAPI B3/B4/B5 hiện còn `servers.url: "/"`, chưa phản ánh base chạy thật. TV3 D1 đã chuẩn bị sửa thành `/api` cùng Swagger UI trong [PR #29](https://github.com/nhdang12345/cinema-ticket-booking/pull/29), đang chờ merge. Path OpenAPI như `/movies` vẫn giữ tương đối với `servers.url`.
+- ID là chuỗi UUID, field JSON dùng camelCase. Thời điểm request có `Z` hoặc offset, response dùng UTC ISO 8601. Ngày và giờ lọc theo `Asia/Ho_Chi_Minh`.
 - Format `2D/3D/IMAX`, loại ghế `standard/vip/double`, trạng thái suất `draft/on_sale/started/completed`. Đơn giá là số nguyên dương VND trong miền integer PostgreSQL.
 - Chi tiết và ghi trả `{ data }`. Danh sách trả `{ data: [], pagination: { page, pageSize, total, totalPages } }`. Trang vượt cuối trả mảng rỗng. Khi không có kết quả, `totalPages = 0`.
 - POST trả 201 với DTO chi tiết. PATCH và PUT trả 200 với DTO sau cập nhật. DELETE trả 204. Các response nghiệp vụ có `x-request-id`.
@@ -117,7 +121,7 @@ Admin movies chỉ nhận `q/genreId/isActive` cùng phân trang/sort, không nh
 | OpenAPI chung | TV2 cung cấp Zod, `buildCinemaOpenApi()`, `buildCatalogOpenApi()` và `buildShowtimeOpenApi()` | TV3 · D1 ghép paths/tags, bearerAuth/ApiError và cung cấp Swagger UI | Đã có schema/generator B3/B4/B5; chờ tích hợp D1 |
 | Frontend và báo cáo | TV2 cung cấp API catalog/suất; TV3 cung cấp snapshot đơn | TV2 · B8–B10 dùng khung TV4; TV4 · E4–E5 dùng snapshot báo cáo | Có API B3–B6; frontend B8–B10 chờ triển khai. Fragment B4/B5 cập nhật filter B6, chờ TV3 ghép D1. Báo cáo không dùng giá catalog hiện tại thay giá đã chốt của đơn |
 
-- **TV1** cung cấp middleware xác thực và `req.auth = { userId, role, cinemaId }` dự kiến. Xác thực và phân quyền trước truy vấn. Suy rạp từ phòng trong DB, kiểm tra cả phòng cũ/mới khi đổi lịch. Manager thấy 404 nếu truy cập tài nguyên ngoài rạp.
+- **TV1** cung cấp middleware xác thực và `req.auth = { userId, role, cinemaId }` dự kiến. Khi tích hợp, bảo vệ URL đầy đủ `/api/admin/*` trước các router nghiệp vụ đã mount tại `/api`. Xác thực và phân quyền trước truy vấn. Suy rạp từ phòng trong DB, kiểm tra cả phòng cũ/mới khi đổi lịch. Manager thấy 404 nếu truy cập tài nguyên ngoài rạp. Khôi phục phiên khi F5 còn cần AuthContext gọi refresh và cookie refresh token hợp lệ; cấu hình proxy không thay thế tích hợp auth.
 - **TV3** sở hữu trạng thái ghế theo cặp suất–ghế. Ghép `seat-map` của TV2 với trạng thái TV3 bằng seat ID. Trong core, TV3 truyền transaction vào `getBookableShowtime({ showtimeId, trx, now })` (khóa chia sẻ suất), `getActiveCombos({ comboIds, trx })` và dùng hàm thuần `calculateSeatSubtotal({ seatTypes, seatPrices })`. Booking khóa suất trước dữ liệu giữ ghế và kiểm tra lại giờ. TV3 ghi snapshot giá của đơn. TV4 dùng snapshot khi báo cáo doanh thu.
 - **Frontend** dùng `table.query` và đọc danh sách từ `data`, tổng từ `pagination.total`. Tách cache public/admin và sơ đồ tĩnh/trạng thái ghế. Khi mở bán, invalidate lịch công khai. Màn hình `/admin/cinemas` dùng API rạp/phòng, `/admin/pricing` dùng API giá/combo. SSR trang chia sẻ dùng chi tiết phim.
 - **OpenAPI** dùng schema Zod và ví dụ của TV2 qua generator chung của TV3. Đổi DTO/route cập nhật hợp đồng, schema và nơi gọi cùng đợt.

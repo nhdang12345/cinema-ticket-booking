@@ -4,6 +4,8 @@ CRUD rạp, phòng và thay toàn bộ sơ đồ ghế tĩnh. Dùng các bảng 
 
 ## Endpoint
 
+Các path dưới đây tương đối với base `/api`: `/cinemas` có URL đầy đủ `/api/cinemas`. SPA dùng `VITE_API_URL=/api` và gọi `api.get('/cinemas')`. [Cấu hình và kiểm tra proxy](../../../../../docs/tv2/runbook.md#base-url-và-proxy-frontend)
+
 | Method | Path | Quyền |
 | --- | --- | --- |
 | GET | `/cinemas`, `/cinemas/:id` | Public, chỉ rạp active |

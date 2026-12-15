@@ -1,0 +1,54 @@
+import { z } from 'zod';
+
+export const registerSchema = z.object({
+  email: z
+    .string({ required_error: 'Email là bắt buộc' })
+    .trim()
+    .toLowerCase()
+    .email('Email không hợp lệ')
+    .max(255, 'Email tối đa 255 ký tự'),
+  password: z
+    .string({ required_error: 'Mật khẩu là bắt buộc' })
+    .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
+    .max(128, 'Mật khẩu tối đa 128 ký tự'),
+  fullName: z
+    .string({ required_error: 'Họ tên là bắt buộc' })
+    .trim()
+    .min(1, 'Họ tên không được để trống')
+    .max(150, 'Họ tên tối đa 150 ký tự'),
+  phone: z
+    .string()
+    .trim()
+    .max(20, 'Số điện thoại tối đa 20 ký tự')
+    .optional(),
+});
+
+export const loginSchema = z.object({
+  email: z
+    .string({ required_error: 'Email là bắt buộc' })
+    .trim()
+    .toLowerCase()
+    .email('Email không hợp lệ'),
+  password: z
+    .string({ required_error: 'Mật khẩu là bắt buộc' })
+    .min(1, 'Mật khẩu không được để trống')
+    .max(128, 'Mật khẩu tối đa 128 ký tự'),
+});
+
+/**
+ * Chuyển bản ghi user từ CSDL sang DTO an toàn, tuyệt đối không trả password_hash.
+ * @param {Record<string, any>} user
+ */
+export function toSafeUser(user) {
+  return {
+    id: user.id,
+    email: user.email,
+    fullName: user.full_name,
+    phone: user.phone ?? null,
+    role: user.role,
+    cinemaId: user.cinema_id ?? null,
+    emailVerifiedAt: user.email_verified_at ?? null,
+    createdAt: user.created_at,
+    updatedAt: user.updated_at,
+  };
+}

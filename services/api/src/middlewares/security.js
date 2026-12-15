@@ -1,0 +1,93 @@
+import cors from 'cors';
+import rateLimit from 'express-rate-limit';
+import { AppError } from '../utils/errors.js';
+
+/**
+ * Kiểm tra header Origin chặt chẽ cho các endpoint dùng cookie (/refresh, /logout) để chống CSRF.
+ * @param {string[]} allowedOrigins
+ */
+export function requireAllowedOrigin(allowedOrigins) {
+  const allowedSet = new Set(allowedOrigins);
+
+  return (req, res, next) => {
+    const origin = req.get('origin');
+    if (!origin || !allowedSet.has(origin)) {
+      return next(new AppError(403, 'FORBIDDEN_ORIGIN', 'Origin không được phép'));
+    }
+    return next();
+  };
+}
+
+/**
+ * Đặt header Cache-Control: no-store cho các endpoint xác thực.
+ */
+export function noStore(req, res, next) {
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Pragma', 'no-cache');
+  return next();
+}
+
+/**
+ * Cấu hình CORS theo danh sách origin cho phép, bật credentials, không dùng '*'.
+ * @param {string[]} allowedOrigins
+ */
+export function createCorsMiddleware(allowedOrigins) {
+  const allowedSet = new Set(allowedOrigins);
+
+  return cors({
+    origin(origin, callback) {
+      // Cho phép request không có Origin (ví dụ: healthcheck nội bộ, curl);
+      // các endpoint cookie sẽ được requireAllowedOrigin kiểm tra riêng.
+      if (!origin || allowedSet.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(new AppError(403, 'FORBIDDEN_ORIGIN', 'Origin không được phép'));
+    },
+    credentials: true,
+  });
+}
+
+/**
+ * Tạo các rate limiter toàn cục và cho endpoint đăng nhập (chỉ đếm lần thất bại).
+ * @param {{
+ *   RATE_LIMIT_WINDOW_MS: number,
+ *   RATE_LIMIT_MAX: number,
+ *   AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: number,
+ *   AUTH_LOGIN_RATE_LIMIT_MAX: number,
+ * }} config
+ */
+export function createRateLimiters(config) {
+  const globalLimiter = rateLimit({
+    windowMs: config.RATE_LIMIT_WINDOW_MS,
+    limit: config.RATE_LIMIT_MAX,
+    skip: (req) => req.path.startsWith('/health'),
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Quá nhiều yêu cầu, vui lòng thử lại sau',
+        },
+      });
+    },
+  });
+
+  const loginLimiter = rateLimit({
+    windowMs: config.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS,
+    limit: config.AUTH_LOGIN_RATE_LIMIT_MAX,
+    skipSuccessfulRequests: true,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Đăng nhập sai quá nhiều lần, vui lòng thử lại sau',
+        },
+      });
+    },
+  });
+
+  return { globalLimiter, loginLimiter };
+}

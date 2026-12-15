@@ -1,27 +1,49 @@
 import { randomUUID } from 'node:crypto';
 import compression from 'compression';
+import cookieParser from 'cookie-parser';
 import express from 'express';
 import helmet from 'helmet';
 import pino from 'pino';
 import pinoHttp from 'pino-http';
+import { errorHandler } from './middlewares/errorHandler.js';
+import { createCorsMiddleware, createRateLimiters } from './middlewares/security.js';
 
-export const logger = pino({ level: process.env.NODE_ENV === 'test' ? 'silent' : 'info' });
+export const logger = pino({
+  level: process.env.NODE_ENV === 'test' ? 'silent' : 'info',
+  redact: {
+    paths: [
+      'req.headers.authorization',
+      'req.headers.cookie',
+      'res.headers["set-cookie"]',
+      '*.password',
+      '*.token',
+      '*.refreshToken',
+      '*.accessToken',
+    ],
+    censor: '[REDACTED]',
+  },
+});
 
 /**
  * @param {object} options
  * @param {string} options.serviceName
  * @param {() => Promise<unknown>} [options.readinessCheck] ví dụ () => db.raw('select 1')
  * @param {Array<[string, import('express').Router]>} [options.routes] các router nghiệp vụ
+ * @param {any} [options.config] cấu hình môi trường đã kiểm chứng
  */
-export function createApp({ serviceName = 'api', readinessCheck, routes = [] } = {}) {
+export function createApp({ serviceName = 'api', readinessCheck, routes = [], config } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
   // Chạy sau proxy (Render, Vercel): lấy đúng IP người dùng cho rate limit và log
-  app.set('trust proxy', 1);
+  app.set('trust proxy', config?.TRUST_PROXY ?? 1);
 
   app.use(helmet());
+  if (config?.CORS_ORIGINS) {
+    app.use(createCorsMiddleware(config.CORS_ORIGINS));
+  }
   app.use(compression());
+  app.use(cookieParser());
   app.use(
     pinoHttp({
       logger,
@@ -33,7 +55,12 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [] } =
       autoLogging: { ignore: (req) => req.url.startsWith('/health') },
     }),
   );
+  app.use('/api/auth', express.json({ limit: '10kb' }));
   app.use(express.json({ limit: '100kb' }));
+  if (config) {
+    const { globalLimiter } = createRateLimiters(config);
+    app.use(globalLimiter);
+  }
 
   // Liveness: process còn sống
   app.get('/health', (req, res) => {
@@ -59,21 +86,7 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [] } =
     res.status(404).json({ error: { code: 'NOT_FOUND', message: 'Không tìm thấy tài nguyên' } });
   });
 
-  // Xử lý lỗi chung: không lộ stack trace ra client.
-  // eslint-disable-next-line no-unused-vars
-  app.use((err, req, res, next) => {
-    const status = err.status ?? err.statusCode ?? 500;
-    if (status >= 500) req.log?.error({ err }, 'Unhandled error');
-    const isClientError = status < 500;
-    res.status(status).json({
-      error: {
-        code: isClientError
-          ? (err.code ?? (status === 413 ? 'PAYLOAD_TOO_LARGE' : 'BAD_REQUEST'))
-          : 'INTERNAL_ERROR',
-        message: isClientError ? err.message : 'Đã có lỗi xảy ra',
-      },
-    });
-  });
+  app.use(errorHandler);
 
   return app;
 }
