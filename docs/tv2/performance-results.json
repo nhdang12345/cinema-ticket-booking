@@ -1,0 +1,2162 @@
+{
+  "measuredOn": "2026-12-11",
+  "decision": "Keep existing B1 indexes and API queries; no runtime optimization or new migration. Timing differences are run-to-run variation.",
+  "environment": {
+    "node": "v24.11.1",
+    "platform": "win32",
+    "arch": "x64",
+    "cpu": "11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz",
+    "memoryBytes": 16931676160,
+    "pool": {
+      "min": 0,
+      "max": 1
+    },
+    "postgres": "PostgreSQL 17.12 on x86_64-pc-linux-musl, compiled by gcc (Alpine 15.2.0) 15.2.0, 64-bit",
+    "statement_timeout": "5s",
+    "shared_buffers": "128MB",
+    "effective_cache_size": "4GB"
+  },
+  "revision": "2b15aa6fbee9265b71571e8441ff2333dce429dd",
+  "workingTreeDirty": true,
+  "sourceSha256": {
+    "benchmark-catalog.js": "f7291e6f181152c7f3cde16b05332a6313f90cf54ad96e28bfe8d2b90149a634",
+    "../src/demo-catalog.js": "2156d5875d4b82833ae61bfd8f31da77140a2aded51f7eaacf67e73f32aa13f4",
+    "../src/database-config.js": "4ea7181a73898641d032faad3ded65f54ed4e6bcf80fbdf8755b86c607e2bd05",
+    "../src/modules/catalog/service.js": "72169337628dc564ff5c12e05b87d31deabd2954b56afb1766cdf409943a374b",
+    "../src/modules/showtimes/service.js": "c52cab21898be38468d12278d38c1bfa6fd7cf563c189e5c4b934abe7ca89182",
+    "../src/modules/showtimes/filters.js": "a01e26a3b77aa27d8a7328c77e9a9059647d1e4be2fe04f3d09e37f0e2f69032"
+  },
+  "referenceTime": "2030-01-10T05:30:00.000Z",
+  "warmups": 3,
+  "repetitions": 15,
+  "explainRepetitions": 5,
+  "indexNames": [
+    "cinemas_pkey",
+    "combos_pkey",
+    "genres_name_unique",
+    "genres_pkey",
+    "movie_genres_genre_idx",
+    "movie_genres_pkey",
+    "movies_pkey",
+    "movies_release_id_idx",
+    "price_rules_cinema_id_format_seat_type_unique",
+    "price_rules_pkey",
+    "room_formats_pkey",
+    "rooms_cinema_id_name_unique",
+    "rooms_pkey",
+    "seats_pkey",
+    "seats_room_id_label_unique",
+    "seats_room_id_row_index_column_index_unique",
+    "showtime_prices_pkey",
+    "showtimes_movie_start_idx",
+    "showtimes_pkey",
+    "showtimes_room_start_idx",
+    "showtimes_status_start_idx"
+  ],
+  "runs": [
+    {
+      "label": "baseline-demo",
+      "measuredAt": "2026-12-11T12:19:26.067Z",
+      "scale": 1,
+      "fixtureRows": {
+        "cinemas": 3,
+        "genres": 8,
+        "movies": 30,
+        "combos": 6,
+        "rooms": 6,
+        "movie_genres": 60,
+        "price_rules": 27,
+        "room_formats": 12,
+        "seats": 480,
+        "showtimes": 500,
+        "showtime_prices": 1236
+      },
+      "noNPlusOne": [
+        {
+          "path": "/api/movies?format=2D",
+          "smallRows": 1,
+          "largeRows": 30,
+          "smallQueries": 4,
+          "largeQueries": 4
+        },
+        {
+          "path": "/api/showtimes?format=2D",
+          "smallRows": 1,
+          "largeRows": 100,
+          "smallQueries": 3,
+          "largeQueries": 3
+        }
+      ],
+      "cases": [
+        {
+          "name": "/api/movies?pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.982000000000198,
+            "p95": 7.995199999999841,
+            "max": 7.995199999999841
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.017,
+            0.056,
+            0.069
+          ]
+        },
+        {
+          "name": "/api/movies?q=Phim&genreId=22000000-0000-4000-8000-000000000001&pageSize=8",
+          "kind": "http",
+          "durationMs": {
+            "median": 4.708300000000008,
+            "p95": 7.583700000000135,
+            "max": 7.583700000000135
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.052,
+            0.082,
+            0.052
+          ]
+        },
+        {
+          "name": "/api/movies?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 6.500299999999925,
+            "p95": 8.498900000000049,
+            "max": 8.498900000000049
+          },
+          "queryCount": 4,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.177,
+            0.189,
+            0.048
+          ]
+        },
+        {
+          "name": "/api/showtimes?pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 6.300300000000107,
+            "p95": 7.044399999999996,
+            "max": 7.044399999999996
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.278,
+            0.161
+          ]
+        },
+        {
+          "name": "/api/showtimes?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.753999999999905,
+            "p95": 7.980399999999918,
+            "max": 7.980399999999918
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.005,
+            0.112,
+            0.147
+          ]
+        },
+        {
+          "name": "/api/showtimes?movieId=23000000-0000-4000-8000-000000000005&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.466299999999819,
+            "p95": 6.587199999999939,
+            "max": 6.587199999999939
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.15,
+            0.15
+          ]
+        },
+        {
+          "name": "/api/showtimes/28000000-0000-4000-8000-00000000003f/seat-map",
+          "kind": "http",
+          "durationMs": {
+            "median": 4.5896999999999935,
+            "p95": 5.029599999999846,
+            "max": 5.029599999999846
+          },
+          "queryCount": 2,
+          "sqlExecutionMedianMs": [
+            0.097,
+            0.068
+          ]
+        },
+        {
+          "name": "/api/showtimes/28000000-0000-4000-8000-00000000003f",
+          "kind": "http",
+          "durationMs": {
+            "median": 2.9592999999999847,
+            "p95": 3.725500000000011,
+            "max": 3.725500000000011
+          },
+          "queryCount": 2,
+          "sqlExecutionMedianMs": [
+            0.071,
+            0.049
+          ]
+        },
+        {
+          "name": "room overlap check (existing schedule)",
+          "kind": "service",
+          "durationMs": {
+            "median": 4.047599999999875,
+            "p95": 4.583000000000084,
+            "max": 4.583000000000084
+          },
+          "queryCount": 7,
+          "sqlExecutionMedianMs": [
+            0.018,
+            0.02,
+            0.02,
+            0.009,
+            0.016
+          ]
+        }
+      ],
+      "selectedPlans": []
+    },
+    {
+      "label": "baseline-scale100",
+      "measuredAt": "2026-12-11T12:20:09.325Z",
+      "scale": 100,
+      "fixtureRows": {
+        "cinemas": 300,
+        "genres": 800,
+        "movies": 3000,
+        "combos": 600,
+        "rooms": 600,
+        "movie_genres": 6000,
+        "price_rules": 2700,
+        "room_formats": 1200,
+        "seats": 48000,
+        "showtimes": 50000,
+        "showtime_prices": 123600
+      },
+      "noNPlusOne": [
+        {
+          "path": "/api/movies?format=2D",
+          "smallRows": 1,
+          "largeRows": 100,
+          "smallQueries": 4,
+          "largeQueries": 4
+        },
+        {
+          "path": "/api/showtimes?format=2D",
+          "smallRows": 1,
+          "largeRows": 100,
+          "smallQueries": 3,
+          "largeQueries": 3
+        }
+      ],
+      "cases": [
+        {
+          "name": "/api/movies?pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 6.467800000005809,
+            "p95": 8.369399999995949,
+            "max": 8.369399999995949
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.392,
+            0.041,
+            0.236
+          ]
+        },
+        {
+          "name": "/api/movies?q=Phim&genreId=22000000-0000-4000-8000-000000000001&pageSize=8",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.571800000005169,
+            "p95": 6.019699999997101,
+            "max": 6.019699999997101
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.05,
+            0.072,
+            0.226
+          ]
+        },
+        {
+          "name": "/api/movies?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 7.112099999998463,
+            "p95": 8.254300000000512,
+            "max": 8.254300000000512
+          },
+          "queryCount": 4,
+          "sqlExecutionMedianMs": [
+            0.003,
+            0.141,
+            0.159,
+            0.131
+          ]
+        },
+        {
+          "name": "/api/showtimes?pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 19.00039999999717,
+            "p95": 22.389499999997497,
+            "max": 22.389499999997497
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.003,
+            18.767,
+            0.288
+          ]
+        },
+        {
+          "name": "/api/showtimes?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.188000000001921,
+            "p95": 6.176100000004226,
+            "max": 6.176100000004226
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.102,
+            0.121
+          ]
+        },
+        {
+          "name": "/api/showtimes?movieId=23000000-0000-4000-8000-000000000005&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 6.004900000007183,
+            "p95": 6.866299999994226,
+            "max": 6.866299999994226
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.244,
+            0.299
+          ]
+        },
+        {
+          "name": "/api/showtimes/28000000-0000-4000-8000-00000000003f/seat-map",
+          "kind": "http",
+          "durationMs": {
+            "median": 4.36359999999695,
+            "p95": 7.384100000002945,
+            "max": 7.384100000002945
+          },
+          "queryCount": 2,
+          "sqlExecutionMedianMs": [
+            0.091,
+            0.041
+          ]
+        },
+        {
+          "name": "/api/showtimes/28000000-0000-4000-8000-00000000003f",
+          "kind": "http",
+          "durationMs": {
+            "median": 3.062899999997171,
+            "p95": 3.706899999997404,
+            "max": 3.706899999997404
+          },
+          "queryCount": 2,
+          "sqlExecutionMedianMs": [
+            0.091,
+            0.033
+          ]
+        },
+        {
+          "name": "room overlap check (existing schedule)",
+          "kind": "service",
+          "durationMs": {
+            "median": 4.602599999998347,
+            "p95": 5.244800000000396,
+            "max": 5.244800000000396
+          },
+          "queryCount": 7,
+          "sqlExecutionMedianMs": [
+            0.051,
+            0.046,
+            0.048,
+            0.04,
+            0.041
+          ]
+        }
+      ],
+      "selectedPlans": [
+        {
+          "case": "/api/movies?pageSize=20",
+          "sql": "select *, release_date::text AS release_date from \"movies\" where \"is_active\" = $1 order by \"movies\".\"release_date\" desc, \"id\" asc limit $2",
+          "bindings": [
+            true,
+            20
+          ],
+          "executionMs": {
+            "median": 0.041,
+            "p95": 0.051,
+            "max": 0.051
+          },
+          "planningMs": 0.025,
+          "plan": {
+            "Node Type": "Limit",
+            "Actual Rows": 20,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.024,
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Index Scan",
+                "Relation Name": "movies",
+                "Index Name": "movies_release_id_idx",
+                "Filter": "is_active",
+                "Actual Rows": 20,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.022,
+                "Shared Hit Blocks": 3,
+                "Shared Read Blocks": 0,
+                "Rows Removed by Filter": 0
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/movies?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "sql": "select count(*) as \"total\" from \"movies\" where \"is_active\" = $1 and exists (select 1 from \"showtimes\" as \"s\" inner join \"rooms\" as \"r\" on \"r\".\"id\" = \"s\".\"room_id\" inner join \"cinemas\" as \"c\" on \"c\".\"id\" = \"r\".\"cinema_id\" inner join \"movies\" as \"m\" on \"m\".\"id\" = \"s\".\"movie_id\" where \"s\".\"movie_id\" = \"movies\".\"id\" and \"r\".\"cinema_id\" = $2 and \"s\".\"format\" = $3 and s.starts_at >= (($4::date + $5::time) AT TIME ZONE 'Asia/Ho_Chi_Minh') and s.starts_at < (($6::date + interval '1 day') AT TIME ZONE 'Asia/Ho_Chi_Minh') and \"s\".\"status\" = $7 and \"r\".\"is_active\" = $8 and \"c\".\"is_active\" = $9 and \"m\".\"is_active\" = $10 and \"s\".\"starts_at\" > $11)",
+          "bindings": [
+            true,
+            "21000000-0000-4000-8000-000000000001",
+            "2D",
+            "2030-01-10",
+            "00:00",
+            "2030-01-10",
+            "on_sale",
+            true,
+            true,
+            true,
+            "2030-01-10T05:30:00.000Z"
+          ],
+          "executionMs": {
+            "median": 0.141,
+            "p95": 0.177,
+            "max": 0.177
+          },
+          "planningMs": 0.617,
+          "plan": {
+            "Node Type": "Aggregate",
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.048,
+            "Shared Hit Blocks": 26,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Nested Loop",
+                "Join Type": "Inner",
+                "Actual Rows": 2,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.047,
+                "Shared Hit Blocks": 26,
+                "Shared Read Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Aggregate",
+                    "Actual Rows": 2,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 0.04,
+                    "Shared Hit Blocks": 20,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Join Type": "Inner",
+                        "Actual Rows": 2,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.038,
+                        "Shared Hit Blocks": 20,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Join Type": "Inner",
+                            "Actual Rows": 2,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.031,
+                            "Shared Hit Blocks": 14,
+                            "Shared Read Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Nested Loop",
+                                "Join Type": "Inner",
+                                "Actual Rows": 2,
+                                "Actual Loops": 1,
+                                "Actual Total Time": 0.018,
+                                "Shared Hit Blocks": 6,
+                                "Shared Read Blocks": 0,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Index Scan",
+                                    "Relation Name": "cinemas",
+                                    "Index Name": "cinemas_pkey",
+                                    "Index Cond": "(id = '21000000-0000-4000-8000-000000000001'::uuid)",
+                                    "Filter": "is_active",
+                                    "Actual Rows": 1,
+                                    "Actual Loops": 1,
+                                    "Actual Total Time": 0.009,
+                                    "Shared Hit Blocks": 3,
+                                    "Shared Read Blocks": 0,
+                                    "Rows Removed by Filter": 0
+                                  },
+                                  {
+                                    "Node Type": "Bitmap Heap Scan",
+                                    "Relation Name": "rooms",
+                                    "Filter": "is_active",
+                                    "Actual Rows": 2,
+                                    "Actual Loops": 1,
+                                    "Actual Total Time": 0.009,
+                                    "Shared Hit Blocks": 3,
+                                    "Shared Read Blocks": 0,
+                                    "Rows Removed by Filter": 0,
+                                    "Plans": [
+                                      {
+                                        "Node Type": "Bitmap Index Scan",
+                                        "Index Name": "rooms_cinema_id_name_unique",
+                                        "Index Cond": "(cinema_id = '21000000-0000-4000-8000-000000000001'::uuid)",
+                                        "Actual Rows": 2,
+                                        "Actual Loops": 1,
+                                        "Actual Total Time": 0.002,
+                                        "Shared Hit Blocks": 2,
+                                        "Shared Read Blocks": 0
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "Node Type": "Index Scan",
+                                "Relation Name": "showtimes",
+                                "Index Name": "showtimes_room_start_idx",
+                                "Index Cond": "((room_id = r.id) AND (starts_at >= '2030-01-09 17:00:00+00'::timestamp with time zone) AND (starts_at < '2030-01-10 17:00:00+00'::timestamp with time zone) AND (starts_at > '2030-01-10 05:30:00+00'::timestamp with time zone))",
+                                "Filter": "((format = '2D'::text) AND (status = 'on_sale'::text))",
+                                "Actual Rows": 1,
+                                "Actual Loops": 2,
+                                "Actual Total Time": 0.006,
+                                "Shared Hit Blocks": 8,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 2
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Relation Name": "movies",
+                            "Index Name": "movies_pkey",
+                            "Index Cond": "(id = s.movie_id)",
+                            "Filter": "is_active",
+                            "Actual Rows": 1,
+                            "Actual Loops": 2,
+                            "Actual Total Time": 0.003,
+                            "Shared Hit Blocks": 6,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 0
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Node Type": "Index Scan",
+                    "Relation Name": "movies",
+                    "Index Name": "movies_pkey",
+                    "Index Cond": "(id = m.id)",
+                    "Filter": "is_active",
+                    "Actual Rows": 1,
+                    "Actual Loops": 2,
+                    "Actual Total Time": 0.003,
+                    "Shared Hit Blocks": 6,
+                    "Shared Read Blocks": 0,
+                    "Rows Removed by Filter": 0
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/showtimes?pageSize=20",
+          "sql": "select count(*) as \"total\" from \"showtimes\" as \"s\" inner join \"rooms\" as \"r\" on \"r\".\"id\" = \"s\".\"room_id\" inner join \"cinemas\" as \"c\" on \"c\".\"id\" = \"r\".\"cinema_id\" inner join \"movies\" as \"m\" on \"m\".\"id\" = \"s\".\"movie_id\" where \"s\".\"status\" = $1 and \"r\".\"is_active\" = $2 and \"c\".\"is_active\" = $3 and \"m\".\"is_active\" = $4 and \"s\".\"starts_at\" > $5",
+          "bindings": [
+            "on_sale",
+            true,
+            true,
+            true,
+            "2030-01-10T05:30:00.000Z"
+          ],
+          "executionMs": {
+            "median": 18.767,
+            "p95": 23.435,
+            "max": 23.435
+          },
+          "planningMs": 0.43,
+          "plan": {
+            "Node Type": "Aggregate",
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Actual Total Time": 18.636,
+            "Shared Hit Blocks": 855,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Hash Join",
+                "Join Type": "Inner",
+                "Actual Rows": 34000,
+                "Actual Loops": 1,
+                "Actual Total Time": 17.313,
+                "Shared Hit Blocks": 855,
+                "Shared Read Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Hash Join",
+                    "Join Type": "Inner",
+                    "Actual Rows": 34000,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 12.921,
+                    "Shared Hit Blocks": 788,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Hash Join",
+                        "Join Type": "Inner",
+                        "Actual Rows": 34000,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 9.548,
+                        "Shared Hit Blocks": 783,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Seq Scan",
+                            "Relation Name": "showtimes",
+                            "Filter": "((starts_at > '2030-01-10 05:30:00+00'::timestamp with time zone) AND (status = 'on_sale'::text))",
+                            "Actual Rows": 34000,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 5.34,
+                            "Shared Hit Blocks": 776,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 16000
+                          },
+                          {
+                            "Node Type": "Hash",
+                            "Actual Rows": 600,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.122,
+                            "Shared Hit Blocks": 7,
+                            "Shared Read Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Seq Scan",
+                                "Relation Name": "rooms",
+                                "Filter": "is_active",
+                                "Actual Rows": 600,
+                                "Actual Loops": 1,
+                                "Actual Total Time": 0.053,
+                                "Shared Hit Blocks": 7,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 0
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "Node Type": "Hash",
+                        "Actual Rows": 300,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.084,
+                        "Shared Hit Blocks": 5,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Seq Scan",
+                            "Relation Name": "cinemas",
+                            "Filter": "is_active",
+                            "Actual Rows": 300,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.05,
+                            "Shared Hit Blocks": 5,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 0
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Node Type": "Hash",
+                    "Actual Rows": 3000,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 0.639,
+                    "Shared Hit Blocks": 67,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Seq Scan",
+                        "Relation Name": "movies",
+                        "Filter": "is_active",
+                        "Actual Rows": 3000,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.355,
+                        "Shared Hit Blocks": 67,
+                        "Shared Read Blocks": 0,
+                        "Rows Removed by Filter": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/showtimes?pageSize=20",
+          "sql": "select \"s\".*, \"r\".\"cinema_id\", \"r\".\"name\" as \"room_name\", \"c\".\"name\" as \"cinema_name\", \"c\".\"city\" as \"city\", \"c\".\"address\" as \"address\", \"m\".\"title\" as \"movie_title\", \"r\".\"is_active\" as \"room_active\", \"c\".\"is_active\" as \"cinema_active\", \"m\".\"is_active\" as \"movie_active\" from \"showtimes\" as \"s\" inner join \"rooms\" as \"r\" on \"r\".\"id\" = \"s\".\"room_id\" inner join \"cinemas\" as \"c\" on \"c\".\"id\" = \"r\".\"cinema_id\" inner join \"movies\" as \"m\" on \"m\".\"id\" = \"s\".\"movie_id\" where \"s\".\"status\" = $1 and \"r\".\"is_active\" = $2 and \"c\".\"is_active\" = $3 and \"m\".\"is_active\" = $4 and \"s\".\"starts_at\" > $5 order by \"s\".\"starts_at\" asc, \"s\".\"id\" asc limit $6",
+          "bindings": [
+            "on_sale",
+            true,
+            true,
+            true,
+            "2030-01-10T05:30:00.000Z",
+            20
+          ],
+          "executionMs": {
+            "median": 0.288,
+            "p95": 0.363,
+            "max": 0.363
+          },
+          "planningMs": 0.552,
+          "plan": {
+            "Node Type": "Limit",
+            "Actual Rows": 20,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.171,
+            "Shared Hit Blocks": 158,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Nested Loop",
+                "Join Type": "Inner",
+                "Actual Rows": 20,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.169,
+                "Shared Hit Blocks": 158,
+                "Shared Read Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Nested Loop",
+                    "Join Type": "Inner",
+                    "Actual Rows": 20,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 0.105,
+                    "Shared Hit Blocks": 98,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Join Type": "Inner",
+                        "Actual Rows": 20,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.065,
+                        "Shared Hit Blocks": 68,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Index Scan",
+                            "Relation Name": "showtimes",
+                            "Index Name": "showtimes_status_start_idx",
+                            "Index Cond": "((status = 'on_sale'::text) AND (starts_at > '2030-01-10 05:30:00+00'::timestamp with time zone))",
+                            "Actual Rows": 20,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.019,
+                            "Shared Hit Blocks": 8,
+                            "Shared Read Blocks": 0
+                          },
+                          {
+                            "Node Type": "Memoize",
+                            "Actual Rows": 1,
+                            "Actual Loops": 20,
+                            "Actual Total Time": 0.002,
+                            "Shared Hit Blocks": 60,
+                            "Shared Read Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Relation Name": "rooms",
+                                "Index Name": "rooms_pkey",
+                                "Index Cond": "(id = s.room_id)",
+                                "Filter": "is_active",
+                                "Actual Rows": 1,
+                                "Actual Loops": 20,
+                                "Actual Total Time": 0.001,
+                                "Shared Hit Blocks": 60,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 0
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "Node Type": "Memoize",
+                        "Actual Rows": 1,
+                        "Actual Loops": 20,
+                        "Actual Total Time": 0.002,
+                        "Shared Hit Blocks": 30,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Index Scan",
+                            "Relation Name": "cinemas",
+                            "Index Name": "cinemas_pkey",
+                            "Index Cond": "(id = r.cinema_id)",
+                            "Filter": "is_active",
+                            "Actual Rows": 1,
+                            "Actual Loops": 10,
+                            "Actual Total Time": 0.002,
+                            "Shared Hit Blocks": 30,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 0
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Node Type": "Memoize",
+                    "Actual Rows": 1,
+                    "Actual Loops": 20,
+                    "Actual Total Time": 0.003,
+                    "Shared Hit Blocks": 60,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Index Scan",
+                        "Relation Name": "movies",
+                        "Index Name": "movies_pkey",
+                        "Index Cond": "(id = s.movie_id)",
+                        "Filter": "is_active",
+                        "Actual Rows": 1,
+                        "Actual Loops": 20,
+                        "Actual Total Time": 0.001,
+                        "Shared Hit Blocks": 60,
+                        "Shared Read Blocks": 0,
+                        "Rows Removed by Filter": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/showtimes?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "sql": "select \"s\".*, \"r\".\"cinema_id\", \"r\".\"name\" as \"room_name\", \"c\".\"name\" as \"cinema_name\", \"c\".\"city\" as \"city\", \"c\".\"address\" as \"address\", \"m\".\"title\" as \"movie_title\", \"r\".\"is_active\" as \"room_active\", \"c\".\"is_active\" as \"cinema_active\", \"m\".\"is_active\" as \"movie_active\" from \"showtimes\" as \"s\" inner join \"rooms\" as \"r\" on \"r\".\"id\" = \"s\".\"room_id\" inner join \"cinemas\" as \"c\" on \"c\".\"id\" = \"r\".\"cinema_id\" inner join \"movies\" as \"m\" on \"m\".\"id\" = \"s\".\"movie_id\" where \"r\".\"cinema_id\" = $1 and \"s\".\"format\" = $2 and s.starts_at >= (($3::date + $4::time) AT TIME ZONE 'Asia/Ho_Chi_Minh') and s.starts_at < (($5::date + interval '1 day') AT TIME ZONE 'Asia/Ho_Chi_Minh') and \"s\".\"status\" = $6 and \"r\".\"is_active\" = $7 and \"c\".\"is_active\" = $8 and \"m\".\"is_active\" = $9 and \"s\".\"starts_at\" > $10 order by \"s\".\"starts_at\" asc, \"s\".\"id\" asc limit $11",
+          "bindings": [
+            "21000000-0000-4000-8000-000000000001",
+            "2D",
+            "2030-01-10",
+            "00:00",
+            "2030-01-10",
+            "on_sale",
+            true,
+            true,
+            true,
+            "2030-01-10T05:30:00.000Z",
+            20
+          ],
+          "executionMs": {
+            "median": 0.121,
+            "p95": 0.125,
+            "max": 0.125
+          },
+          "planningMs": 0.353,
+          "plan": {
+            "Node Type": "Limit",
+            "Actual Rows": 2,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.042,
+            "Shared Hit Blocks": 20,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Sort",
+                "Sort Key": [
+                  "s.starts_at",
+                  "s.id"
+                ],
+                "Sort Method": "quicksort",
+                "Actual Rows": 2,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.041,
+                "Shared Hit Blocks": 20,
+                "Shared Read Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Nested Loop",
+                    "Join Type": "Inner",
+                    "Actual Rows": 2,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 0.034,
+                    "Shared Hit Blocks": 20,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Join Type": "Inner",
+                        "Actual Rows": 2,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.026,
+                        "Shared Hit Blocks": 14,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Join Type": "Inner",
+                            "Actual Rows": 2,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.015,
+                            "Shared Hit Blocks": 6,
+                            "Shared Read Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Relation Name": "cinemas",
+                                "Index Name": "cinemas_pkey",
+                                "Index Cond": "(id = '21000000-0000-4000-8000-000000000001'::uuid)",
+                                "Filter": "is_active",
+                                "Actual Rows": 1,
+                                "Actual Loops": 1,
+                                "Actual Total Time": 0.009,
+                                "Shared Hit Blocks": 3,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 0
+                              },
+                              {
+                                "Node Type": "Bitmap Heap Scan",
+                                "Relation Name": "rooms",
+                                "Filter": "is_active",
+                                "Actual Rows": 2,
+                                "Actual Loops": 1,
+                                "Actual Total Time": 0.005,
+                                "Shared Hit Blocks": 3,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 0,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Bitmap Index Scan",
+                                    "Index Name": "rooms_cinema_id_name_unique",
+                                    "Index Cond": "(cinema_id = '21000000-0000-4000-8000-000000000001'::uuid)",
+                                    "Actual Rows": 2,
+                                    "Actual Loops": 1,
+                                    "Actual Total Time": 0.002,
+                                    "Shared Hit Blocks": 2,
+                                    "Shared Read Blocks": 0
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Relation Name": "showtimes",
+                            "Index Name": "showtimes_room_start_idx",
+                            "Index Cond": "((room_id = r.id) AND (starts_at >= '2030-01-09 17:00:00+00'::timestamp with time zone) AND (starts_at < '2030-01-10 17:00:00+00'::timestamp with time zone) AND (starts_at > '2030-01-10 05:30:00+00'::timestamp with time zone))",
+                            "Filter": "((format = '2D'::text) AND (status = 'on_sale'::text))",
+                            "Actual Rows": 1,
+                            "Actual Loops": 2,
+                            "Actual Total Time": 0.005,
+                            "Shared Hit Blocks": 8,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 2
+                          }
+                        ]
+                      },
+                      {
+                        "Node Type": "Index Scan",
+                        "Relation Name": "movies",
+                        "Index Name": "movies_pkey",
+                        "Index Cond": "(id = s.movie_id)",
+                        "Filter": "is_active",
+                        "Actual Rows": 1,
+                        "Actual Loops": 2,
+                        "Actual Total Time": 0.003,
+                        "Shared Hit Blocks": 6,
+                        "Shared Read Blocks": 0,
+                        "Rows Removed by Filter": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/showtimes/28000000-0000-4000-8000-00000000003f/seat-map",
+          "sql": "select * from \"seats\" where \"room_id\" = $1 order by \"row_index\" asc, \"column_index\" asc",
+          "bindings": [
+            "25000000-0000-4000-8000-000000000001"
+          ],
+          "executionMs": {
+            "median": 0.041,
+            "p95": 0.047,
+            "max": 0.047
+          },
+          "planningMs": 0.028,
+          "plan": {
+            "Node Type": "Index Scan",
+            "Relation Name": "seats",
+            "Index Name": "seats_room_id_row_index_column_index_unique",
+            "Index Cond": "(room_id = '25000000-0000-4000-8000-000000000001'::uuid)",
+            "Actual Rows": 80,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.022,
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0
+          }
+        },
+        {
+          "case": "/api/showtimes/28000000-0000-4000-8000-00000000003f",
+          "sql": "select * from \"showtime_prices\" where \"showtime_id\" = $1 order by \"seat_type\" asc",
+          "bindings": [
+            "28000000-0000-4000-8000-00000000003f"
+          ],
+          "executionMs": {
+            "median": 0.033,
+            "p95": 0.039,
+            "max": 0.039
+          },
+          "planningMs": 0.035,
+          "plan": {
+            "Node Type": "Index Scan",
+            "Relation Name": "showtime_prices",
+            "Index Name": "showtime_prices_pkey",
+            "Index Cond": "(showtime_id = '28000000-0000-4000-8000-00000000003f'::uuid)",
+            "Actual Rows": 3,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.016,
+            "Shared Hit Blocks": 4,
+            "Shared Read Blocks": 0
+          }
+        },
+        {
+          "case": "room overlap check (existing schedule)",
+          "sql": "select \"id\" from \"showtimes\" where \"room_id\" = $1 and starts_at < $2::timestamptz + ($3 * interval '1 minute') and ends_at + ($4 * interval '1 minute') > $5::timestamptz limit $6",
+          "bindings": [
+            "25000000-0000-4000-8000-000000000001",
+            "2030-01-10T08:30:00.000Z",
+            15,
+            15,
+            "2030-01-10T07:00:00.000Z",
+            1
+          ],
+          "executionMs": {
+            "median": 0.041,
+            "p95": 0.044,
+            "max": 0.044
+          },
+          "planningMs": 0.041,
+          "plan": {
+            "Node Type": "Limit",
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.022,
+            "Shared Hit Blocks": 5,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Index Scan",
+                "Relation Name": "showtimes",
+                "Index Name": "showtimes_room_start_idx",
+                "Index Cond": "((room_id = '25000000-0000-4000-8000-000000000001'::uuid) AND (starts_at < ('2030-01-10 08:30:00+00'::timestamp with time zone + '00:15:00'::interval)))",
+                "Filter": "((ends_at + '00:15:00'::interval) > '2030-01-10 07:00:00+00'::timestamp with time zone)",
+                "Actual Rows": 1,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.022,
+                "Shared Hit Blocks": 5,
+                "Shared Read Blocks": 0,
+                "Rows Removed by Filter": 12
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "label": "after-demo",
+      "measuredAt": "2026-12-11T12:26:08.776Z",
+      "scale": 1,
+      "fixtureRows": {
+        "cinemas": 3,
+        "genres": 8,
+        "movies": 30,
+        "combos": 6,
+        "rooms": 6,
+        "movie_genres": 60,
+        "price_rules": 27,
+        "room_formats": 12,
+        "seats": 480,
+        "showtimes": 500,
+        "showtime_prices": 1236
+      },
+      "noNPlusOne": [
+        {
+          "path": "/api/movies?format=2D",
+          "smallRows": 1,
+          "largeRows": 30,
+          "smallQueries": 4,
+          "largeQueries": 4
+        },
+        {
+          "path": "/api/showtimes?format=2D",
+          "smallRows": 1,
+          "largeRows": 100,
+          "smallQueries": 3,
+          "largeQueries": 3
+        }
+      ],
+      "cases": [
+        {
+          "name": "/api/movies?pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 6.449900000000071,
+            "p95": 8.05210000000011,
+            "max": 8.05210000000011
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.018,
+            0.051,
+            0.07
+          ]
+        },
+        {
+          "name": "/api/movies?q=Phim&genreId=22000000-0000-4000-8000-000000000001&pageSize=8",
+          "kind": "http",
+          "durationMs": {
+            "median": 4.560600000000022,
+            "p95": 5.690900000000056,
+            "max": 5.690900000000056
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.054,
+            0.101,
+            0.052
+          ]
+        },
+        {
+          "name": "/api/movies?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 6.232400000000098,
+            "p95": 7.235599999999977,
+            "max": 7.235599999999977
+          },
+          "queryCount": 4,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.177,
+            0.179,
+            0.045
+          ]
+        },
+        {
+          "name": "/api/showtimes?pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.7327999999999975,
+            "p95": 6.7874000000001615,
+            "max": 6.7874000000001615
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.003,
+            0.261,
+            0.147
+          ]
+        },
+        {
+          "name": "/api/showtimes?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.1404999999999745,
+            "p95": 6.185500000000047,
+            "max": 6.185500000000047
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.103,
+            0.134
+          ]
+        },
+        {
+          "name": "/api/showtimes?movieId=23000000-0000-4000-8000-000000000005&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.34089999999992,
+            "p95": 6.470699999999852,
+            "max": 6.470699999999852
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.119,
+            0.14
+          ]
+        },
+        {
+          "name": "/api/showtimes/28000000-0000-4000-8000-00000000003f/seat-map",
+          "kind": "http",
+          "durationMs": {
+            "median": 3.9290000000000873,
+            "p95": 5.2258999999999105,
+            "max": 5.2258999999999105
+          },
+          "queryCount": 2,
+          "sqlExecutionMedianMs": [
+            0.069,
+            0.071
+          ]
+        },
+        {
+          "name": "/api/showtimes/28000000-0000-4000-8000-00000000003f",
+          "kind": "http",
+          "durationMs": {
+            "median": 3.2474999999999454,
+            "p95": 3.891399999999976,
+            "max": 3.891399999999976
+          },
+          "queryCount": 2,
+          "sqlExecutionMedianMs": [
+            0.069,
+            0.046
+          ]
+        },
+        {
+          "name": "room overlap check (existing schedule)",
+          "kind": "service",
+          "durationMs": {
+            "median": 3.5924999999997453,
+            "p95": 4.309200000000146,
+            "max": 4.309200000000146
+          },
+          "queryCount": 7,
+          "sqlExecutionMedianMs": [
+            0.017,
+            0.016,
+            0.017,
+            0.008,
+            0.014
+          ]
+        }
+      ],
+      "selectedPlans": []
+    },
+    {
+      "label": "after-scale100",
+      "measuredAt": "2026-12-11T12:29:20.662Z",
+      "scale": 100,
+      "fixtureRows": {
+        "cinemas": 300,
+        "genres": 800,
+        "movies": 3000,
+        "combos": 600,
+        "rooms": 600,
+        "movie_genres": 6000,
+        "price_rules": 2700,
+        "room_formats": 1200,
+        "seats": 48000,
+        "showtimes": 50000,
+        "showtime_prices": 123600
+      },
+      "noNPlusOne": [
+        {
+          "path": "/api/movies?format=2D",
+          "smallRows": 1,
+          "largeRows": 100,
+          "smallQueries": 4,
+          "largeQueries": 4
+        },
+        {
+          "path": "/api/showtimes?format=2D",
+          "smallRows": 1,
+          "largeRows": 100,
+          "smallQueries": 3,
+          "largeQueries": 3
+        }
+      ],
+      "cases": [
+        {
+          "name": "/api/movies?pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 8.246800000000803,
+            "p95": 11.38980000000447,
+            "max": 11.38980000000447
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.406,
+            0.057,
+            0.244
+          ]
+        },
+        {
+          "name": "/api/movies?q=Phim&genreId=22000000-0000-4000-8000-000000000001&pageSize=8",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.601300000002084,
+            "p95": 7.361700000001292,
+            "max": 7.361700000001292
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.055,
+            0.081,
+            0.237
+          ]
+        },
+        {
+          "name": "/api/movies?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 6.579500000007101,
+            "p95": 7.128900000003341,
+            "max": 7.128900000003341
+          },
+          "queryCount": 4,
+          "sqlExecutionMedianMs": [
+            0.003,
+            0.155,
+            0.169,
+            0.146
+          ]
+        },
+        {
+          "name": "/api/showtimes?pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 19.378599999996368,
+            "p95": 24.805799999994633,
+            "max": 24.805799999994633
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            18.737,
+            0.271
+          ]
+        },
+        {
+          "name": "/api/showtimes?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.886899999997695,
+            "p95": 7.357499999998254,
+            "max": 7.357499999998254
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.111,
+            0.116
+          ]
+        },
+        {
+          "name": "/api/showtimes?movieId=23000000-0000-4000-8000-000000000005&pageSize=20",
+          "kind": "http",
+          "durationMs": {
+            "median": 5.6489999999976135,
+            "p95": 6.330800000003364,
+            "max": 6.330800000003364
+          },
+          "queryCount": 3,
+          "sqlExecutionMedianMs": [
+            0.004,
+            0.227,
+            0.275
+          ]
+        },
+        {
+          "name": "/api/showtimes/28000000-0000-4000-8000-00000000003f/seat-map",
+          "kind": "http",
+          "durationMs": {
+            "median": 4.648400000005495,
+            "p95": 6.0679999999993015,
+            "max": 6.0679999999993015
+          },
+          "queryCount": 2,
+          "sqlExecutionMedianMs": [
+            0.083,
+            0.041
+          ]
+        },
+        {
+          "name": "/api/showtimes/28000000-0000-4000-8000-00000000003f",
+          "kind": "http",
+          "durationMs": {
+            "median": 3.275099999998929,
+            "p95": 3.631600000000617,
+            "max": 3.631600000000617
+          },
+          "queryCount": 2,
+          "sqlExecutionMedianMs": [
+            0.085,
+            0.03
+          ]
+        },
+        {
+          "name": "room overlap check (existing schedule)",
+          "kind": "service",
+          "durationMs": {
+            "median": 4.790000000000873,
+            "p95": 5.556799999998475,
+            "max": 5.556799999998475
+          },
+          "queryCount": 7,
+          "sqlExecutionMedianMs": [
+            0.05,
+            0.043,
+            0.053,
+            0.034,
+            0.037
+          ]
+        }
+      ],
+      "selectedPlans": [
+        {
+          "case": "/api/movies?pageSize=20",
+          "sql": "select *, release_date::text AS release_date from \"movies\" where \"is_active\" = $1 order by \"movies\".\"release_date\" desc, \"id\" asc limit $2",
+          "bindings": [
+            true,
+            20
+          ],
+          "executionMs": {
+            "median": 0.057,
+            "p95": 0.096,
+            "max": 0.096
+          },
+          "planningMs": 0.036,
+          "plan": {
+            "Node Type": "Limit",
+            "Actual Rows": 20,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.032,
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Index Scan",
+                "Relation Name": "movies",
+                "Index Name": "movies_release_id_idx",
+                "Filter": "is_active",
+                "Actual Rows": 20,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.03,
+                "Shared Hit Blocks": 3,
+                "Shared Read Blocks": 0,
+                "Rows Removed by Filter": 0
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/movies?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "sql": "select count(*) as \"total\" from \"movies\" where \"is_active\" = $1 and exists (select 1 from \"showtimes\" as \"s\" inner join \"rooms\" as \"r\" on \"r\".\"id\" = \"s\".\"room_id\" inner join \"cinemas\" as \"c\" on \"c\".\"id\" = \"r\".\"cinema_id\" inner join \"movies\" as \"m\" on \"m\".\"id\" = \"s\".\"movie_id\" where \"s\".\"movie_id\" = \"movies\".\"id\" and \"r\".\"cinema_id\" = $2 and \"s\".\"format\" = $3 and s.starts_at >= (($4::date + $5::time) AT TIME ZONE 'Asia/Ho_Chi_Minh') and s.starts_at < (($6::date + interval '1 day') AT TIME ZONE 'Asia/Ho_Chi_Minh') and \"s\".\"status\" = $7 and \"r\".\"is_active\" = $8 and \"c\".\"is_active\" = $9 and \"m\".\"is_active\" = $10 and \"s\".\"starts_at\" > $11)",
+          "bindings": [
+            true,
+            "21000000-0000-4000-8000-000000000001",
+            "2D",
+            "2030-01-10",
+            "00:00",
+            "2030-01-10",
+            "on_sale",
+            true,
+            true,
+            true,
+            "2030-01-10T05:30:00.000Z"
+          ],
+          "executionMs": {
+            "median": 0.155,
+            "p95": 0.172,
+            "max": 0.172
+          },
+          "planningMs": 0.642,
+          "plan": {
+            "Node Type": "Aggregate",
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.052,
+            "Shared Hit Blocks": 26,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Nested Loop",
+                "Join Type": "Inner",
+                "Actual Rows": 2,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.051,
+                "Shared Hit Blocks": 26,
+                "Shared Read Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Aggregate",
+                    "Actual Rows": 2,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 0.042,
+                    "Shared Hit Blocks": 20,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Join Type": "Inner",
+                        "Actual Rows": 2,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.039,
+                        "Shared Hit Blocks": 20,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Join Type": "Inner",
+                            "Actual Rows": 2,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.032,
+                            "Shared Hit Blocks": 14,
+                            "Shared Read Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Nested Loop",
+                                "Join Type": "Inner",
+                                "Actual Rows": 2,
+                                "Actual Loops": 1,
+                                "Actual Total Time": 0.019,
+                                "Shared Hit Blocks": 6,
+                                "Shared Read Blocks": 0,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Index Scan",
+                                    "Relation Name": "cinemas",
+                                    "Index Name": "cinemas_pkey",
+                                    "Index Cond": "(id = '21000000-0000-4000-8000-000000000001'::uuid)",
+                                    "Filter": "is_active",
+                                    "Actual Rows": 1,
+                                    "Actual Loops": 1,
+                                    "Actual Total Time": 0.009,
+                                    "Shared Hit Blocks": 3,
+                                    "Shared Read Blocks": 0,
+                                    "Rows Removed by Filter": 0
+                                  },
+                                  {
+                                    "Node Type": "Bitmap Heap Scan",
+                                    "Relation Name": "rooms",
+                                    "Filter": "is_active",
+                                    "Actual Rows": 2,
+                                    "Actual Loops": 1,
+                                    "Actual Total Time": 0.009,
+                                    "Shared Hit Blocks": 3,
+                                    "Shared Read Blocks": 0,
+                                    "Rows Removed by Filter": 0,
+                                    "Plans": [
+                                      {
+                                        "Node Type": "Bitmap Index Scan",
+                                        "Index Name": "rooms_cinema_id_name_unique",
+                                        "Index Cond": "(cinema_id = '21000000-0000-4000-8000-000000000001'::uuid)",
+                                        "Actual Rows": 2,
+                                        "Actual Loops": 1,
+                                        "Actual Total Time": 0.002,
+                                        "Shared Hit Blocks": 2,
+                                        "Shared Read Blocks": 0
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "Node Type": "Index Scan",
+                                "Relation Name": "showtimes",
+                                "Index Name": "showtimes_room_start_idx",
+                                "Index Cond": "((room_id = r.id) AND (starts_at >= '2030-01-09 17:00:00+00'::timestamp with time zone) AND (starts_at < '2030-01-10 17:00:00+00'::timestamp with time zone) AND (starts_at > '2030-01-10 05:30:00+00'::timestamp with time zone))",
+                                "Filter": "((format = '2D'::text) AND (status = 'on_sale'::text))",
+                                "Actual Rows": 1,
+                                "Actual Loops": 2,
+                                "Actual Total Time": 0.006,
+                                "Shared Hit Blocks": 8,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 2
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Relation Name": "movies",
+                            "Index Name": "movies_pkey",
+                            "Index Cond": "(id = s.movie_id)",
+                            "Filter": "is_active",
+                            "Actual Rows": 1,
+                            "Actual Loops": 2,
+                            "Actual Total Time": 0.003,
+                            "Shared Hit Blocks": 6,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 0
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Node Type": "Index Scan",
+                    "Relation Name": "movies",
+                    "Index Name": "movies_pkey",
+                    "Index Cond": "(id = m.id)",
+                    "Filter": "is_active",
+                    "Actual Rows": 1,
+                    "Actual Loops": 2,
+                    "Actual Total Time": 0.004,
+                    "Shared Hit Blocks": 6,
+                    "Shared Read Blocks": 0,
+                    "Rows Removed by Filter": 0
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/showtimes?pageSize=20",
+          "sql": "select count(*) as \"total\" from \"showtimes\" as \"s\" inner join \"rooms\" as \"r\" on \"r\".\"id\" = \"s\".\"room_id\" inner join \"cinemas\" as \"c\" on \"c\".\"id\" = \"r\".\"cinema_id\" inner join \"movies\" as \"m\" on \"m\".\"id\" = \"s\".\"movie_id\" where \"s\".\"status\" = $1 and \"r\".\"is_active\" = $2 and \"c\".\"is_active\" = $3 and \"m\".\"is_active\" = $4 and \"s\".\"starts_at\" > $5",
+          "bindings": [
+            "on_sale",
+            true,
+            true,
+            true,
+            "2030-01-10T05:30:00.000Z"
+          ],
+          "executionMs": {
+            "median": 18.737,
+            "p95": 19.873,
+            "max": 19.873
+          },
+          "planningMs": 0.477,
+          "plan": {
+            "Node Type": "Aggregate",
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Actual Total Time": 18.614,
+            "Shared Hit Blocks": 855,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Hash Join",
+                "Join Type": "Inner",
+                "Actual Rows": 34000,
+                "Actual Loops": 1,
+                "Actual Total Time": 17.283,
+                "Shared Hit Blocks": 855,
+                "Shared Read Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Hash Join",
+                    "Join Type": "Inner",
+                    "Actual Rows": 34000,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 12.932,
+                    "Shared Hit Blocks": 788,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Hash Join",
+                        "Join Type": "Inner",
+                        "Actual Rows": 34000,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 9.497,
+                        "Shared Hit Blocks": 783,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Seq Scan",
+                            "Relation Name": "showtimes",
+                            "Filter": "((starts_at > '2030-01-10 05:30:00+00'::timestamp with time zone) AND (status = 'on_sale'::text))",
+                            "Actual Rows": 34000,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 5.259,
+                            "Shared Hit Blocks": 776,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 16000
+                          },
+                          {
+                            "Node Type": "Hash",
+                            "Actual Rows": 600,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.125,
+                            "Shared Hit Blocks": 7,
+                            "Shared Read Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Seq Scan",
+                                "Relation Name": "rooms",
+                                "Filter": "is_active",
+                                "Actual Rows": 600,
+                                "Actual Loops": 1,
+                                "Actual Total Time": 0.049,
+                                "Shared Hit Blocks": 7,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 0
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "Node Type": "Hash",
+                        "Actual Rows": 300,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.067,
+                        "Shared Hit Blocks": 5,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Seq Scan",
+                            "Relation Name": "cinemas",
+                            "Filter": "is_active",
+                            "Actual Rows": 300,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.032,
+                            "Shared Hit Blocks": 5,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 0
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Node Type": "Hash",
+                    "Actual Rows": 3000,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 0.62,
+                    "Shared Hit Blocks": 67,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Seq Scan",
+                        "Relation Name": "movies",
+                        "Filter": "is_active",
+                        "Actual Rows": 3000,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.323,
+                        "Shared Hit Blocks": 67,
+                        "Shared Read Blocks": 0,
+                        "Rows Removed by Filter": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/showtimes?pageSize=20",
+          "sql": "select \"s\".*, \"r\".\"cinema_id\", \"r\".\"name\" as \"room_name\", \"c\".\"name\" as \"cinema_name\", \"c\".\"city\" as \"city\", \"c\".\"address\" as \"address\", \"m\".\"title\" as \"movie_title\", \"r\".\"is_active\" as \"room_active\", \"c\".\"is_active\" as \"cinema_active\", \"m\".\"is_active\" as \"movie_active\" from \"showtimes\" as \"s\" inner join \"rooms\" as \"r\" on \"r\".\"id\" = \"s\".\"room_id\" inner join \"cinemas\" as \"c\" on \"c\".\"id\" = \"r\".\"cinema_id\" inner join \"movies\" as \"m\" on \"m\".\"id\" = \"s\".\"movie_id\" where \"s\".\"status\" = $1 and \"r\".\"is_active\" = $2 and \"c\".\"is_active\" = $3 and \"m\".\"is_active\" = $4 and \"s\".\"starts_at\" > $5 order by \"s\".\"starts_at\" asc, \"s\".\"id\" asc limit $6",
+          "bindings": [
+            "on_sale",
+            true,
+            true,
+            true,
+            "2030-01-10T05:30:00.000Z",
+            20
+          ],
+          "executionMs": {
+            "median": 0.271,
+            "p95": 0.445,
+            "max": 0.445
+          },
+          "planningMs": 0.539,
+          "plan": {
+            "Node Type": "Limit",
+            "Actual Rows": 20,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.171,
+            "Shared Hit Blocks": 158,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Nested Loop",
+                "Join Type": "Inner",
+                "Actual Rows": 20,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.168,
+                "Shared Hit Blocks": 158,
+                "Shared Read Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Nested Loop",
+                    "Join Type": "Inner",
+                    "Actual Rows": 20,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 0.099,
+                    "Shared Hit Blocks": 98,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Join Type": "Inner",
+                        "Actual Rows": 20,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.068,
+                        "Shared Hit Blocks": 68,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Index Scan",
+                            "Relation Name": "showtimes",
+                            "Index Name": "showtimes_status_start_idx",
+                            "Index Cond": "((status = 'on_sale'::text) AND (starts_at > '2030-01-10 05:30:00+00'::timestamp with time zone))",
+                            "Actual Rows": 20,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.019,
+                            "Shared Hit Blocks": 8,
+                            "Shared Read Blocks": 0
+                          },
+                          {
+                            "Node Type": "Memoize",
+                            "Actual Rows": 1,
+                            "Actual Loops": 20,
+                            "Actual Total Time": 0.002,
+                            "Shared Hit Blocks": 60,
+                            "Shared Read Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Relation Name": "rooms",
+                                "Index Name": "rooms_pkey",
+                                "Index Cond": "(id = s.room_id)",
+                                "Filter": "is_active",
+                                "Actual Rows": 1,
+                                "Actual Loops": 20,
+                                "Actual Total Time": 0.001,
+                                "Shared Hit Blocks": 60,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 0
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "Node Type": "Memoize",
+                        "Actual Rows": 1,
+                        "Actual Loops": 20,
+                        "Actual Total Time": 0.001,
+                        "Shared Hit Blocks": 30,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Index Scan",
+                            "Relation Name": "cinemas",
+                            "Index Name": "cinemas_pkey",
+                            "Index Cond": "(id = r.cinema_id)",
+                            "Filter": "is_active",
+                            "Actual Rows": 1,
+                            "Actual Loops": 10,
+                            "Actual Total Time": 0.001,
+                            "Shared Hit Blocks": 30,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 0
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "Node Type": "Memoize",
+                    "Actual Rows": 1,
+                    "Actual Loops": 20,
+                    "Actual Total Time": 0.003,
+                    "Shared Hit Blocks": 60,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Index Scan",
+                        "Relation Name": "movies",
+                        "Index Name": "movies_pkey",
+                        "Index Cond": "(id = s.movie_id)",
+                        "Filter": "is_active",
+                        "Actual Rows": 1,
+                        "Actual Loops": 20,
+                        "Actual Total Time": 0.001,
+                        "Shared Hit Blocks": 60,
+                        "Shared Read Blocks": 0,
+                        "Rows Removed by Filter": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/showtimes?cinemaId=21000000-0000-4000-8000-000000000001&date=2030-01-10&format=2D&pageSize=20",
+          "sql": "select \"s\".*, \"r\".\"cinema_id\", \"r\".\"name\" as \"room_name\", \"c\".\"name\" as \"cinema_name\", \"c\".\"city\" as \"city\", \"c\".\"address\" as \"address\", \"m\".\"title\" as \"movie_title\", \"r\".\"is_active\" as \"room_active\", \"c\".\"is_active\" as \"cinema_active\", \"m\".\"is_active\" as \"movie_active\" from \"showtimes\" as \"s\" inner join \"rooms\" as \"r\" on \"r\".\"id\" = \"s\".\"room_id\" inner join \"cinemas\" as \"c\" on \"c\".\"id\" = \"r\".\"cinema_id\" inner join \"movies\" as \"m\" on \"m\".\"id\" = \"s\".\"movie_id\" where \"r\".\"cinema_id\" = $1 and \"s\".\"format\" = $2 and s.starts_at >= (($3::date + $4::time) AT TIME ZONE 'Asia/Ho_Chi_Minh') and s.starts_at < (($5::date + interval '1 day') AT TIME ZONE 'Asia/Ho_Chi_Minh') and \"s\".\"status\" = $6 and \"r\".\"is_active\" = $7 and \"c\".\"is_active\" = $8 and \"m\".\"is_active\" = $9 and \"s\".\"starts_at\" > $10 order by \"s\".\"starts_at\" asc, \"s\".\"id\" asc limit $11",
+          "bindings": [
+            "21000000-0000-4000-8000-000000000001",
+            "2D",
+            "2030-01-10",
+            "00:00",
+            "2030-01-10",
+            "on_sale",
+            true,
+            true,
+            true,
+            "2030-01-10T05:30:00.000Z",
+            20
+          ],
+          "executionMs": {
+            "median": 0.116,
+            "p95": 0.123,
+            "max": 0.123
+          },
+          "planningMs": 0.381,
+          "plan": {
+            "Node Type": "Limit",
+            "Actual Rows": 2,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.047,
+            "Shared Hit Blocks": 20,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Sort",
+                "Sort Key": [
+                  "s.starts_at",
+                  "s.id"
+                ],
+                "Sort Method": "quicksort",
+                "Actual Rows": 2,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.046,
+                "Shared Hit Blocks": 20,
+                "Shared Read Blocks": 0,
+                "Plans": [
+                  {
+                    "Node Type": "Nested Loop",
+                    "Join Type": "Inner",
+                    "Actual Rows": 2,
+                    "Actual Loops": 1,
+                    "Actual Total Time": 0.036,
+                    "Shared Hit Blocks": 20,
+                    "Shared Read Blocks": 0,
+                    "Plans": [
+                      {
+                        "Node Type": "Nested Loop",
+                        "Join Type": "Inner",
+                        "Actual Rows": 2,
+                        "Actual Loops": 1,
+                        "Actual Total Time": 0.027,
+                        "Shared Hit Blocks": 14,
+                        "Shared Read Blocks": 0,
+                        "Plans": [
+                          {
+                            "Node Type": "Nested Loop",
+                            "Join Type": "Inner",
+                            "Actual Rows": 2,
+                            "Actual Loops": 1,
+                            "Actual Total Time": 0.014,
+                            "Shared Hit Blocks": 6,
+                            "Shared Read Blocks": 0,
+                            "Plans": [
+                              {
+                                "Node Type": "Index Scan",
+                                "Relation Name": "cinemas",
+                                "Index Name": "cinemas_pkey",
+                                "Index Cond": "(id = '21000000-0000-4000-8000-000000000001'::uuid)",
+                                "Filter": "is_active",
+                                "Actual Rows": 1,
+                                "Actual Loops": 1,
+                                "Actual Total Time": 0.008,
+                                "Shared Hit Blocks": 3,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 0
+                              },
+                              {
+                                "Node Type": "Bitmap Heap Scan",
+                                "Relation Name": "rooms",
+                                "Filter": "is_active",
+                                "Actual Rows": 2,
+                                "Actual Loops": 1,
+                                "Actual Total Time": 0.004,
+                                "Shared Hit Blocks": 3,
+                                "Shared Read Blocks": 0,
+                                "Rows Removed by Filter": 0,
+                                "Plans": [
+                                  {
+                                    "Node Type": "Bitmap Index Scan",
+                                    "Index Name": "rooms_cinema_id_name_unique",
+                                    "Index Cond": "(cinema_id = '21000000-0000-4000-8000-000000000001'::uuid)",
+                                    "Actual Rows": 2,
+                                    "Actual Loops": 1,
+                                    "Actual Total Time": 0.002,
+                                    "Shared Hit Blocks": 2,
+                                    "Shared Read Blocks": 0
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "Node Type": "Index Scan",
+                            "Relation Name": "showtimes",
+                            "Index Name": "showtimes_room_start_idx",
+                            "Index Cond": "((room_id = r.id) AND (starts_at >= '2030-01-09 17:00:00+00'::timestamp with time zone) AND (starts_at < '2030-01-10 17:00:00+00'::timestamp with time zone) AND (starts_at > '2030-01-10 05:30:00+00'::timestamp with time zone))",
+                            "Filter": "((format = '2D'::text) AND (status = 'on_sale'::text))",
+                            "Actual Rows": 1,
+                            "Actual Loops": 2,
+                            "Actual Total Time": 0.006,
+                            "Shared Hit Blocks": 8,
+                            "Shared Read Blocks": 0,
+                            "Rows Removed by Filter": 2
+                          }
+                        ]
+                      },
+                      {
+                        "Node Type": "Index Scan",
+                        "Relation Name": "movies",
+                        "Index Name": "movies_pkey",
+                        "Index Cond": "(id = s.movie_id)",
+                        "Filter": "is_active",
+                        "Actual Rows": 1,
+                        "Actual Loops": 2,
+                        "Actual Total Time": 0.003,
+                        "Shared Hit Blocks": 6,
+                        "Shared Read Blocks": 0,
+                        "Rows Removed by Filter": 0
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "case": "/api/showtimes/28000000-0000-4000-8000-00000000003f/seat-map",
+          "sql": "select * from \"seats\" where \"room_id\" = $1 order by \"row_index\" asc, \"column_index\" asc",
+          "bindings": [
+            "25000000-0000-4000-8000-000000000001"
+          ],
+          "executionMs": {
+            "median": 0.041,
+            "p95": 0.065,
+            "max": 0.065
+          },
+          "planningMs": 0.037,
+          "plan": {
+            "Node Type": "Index Scan",
+            "Relation Name": "seats",
+            "Index Name": "seats_room_id_row_index_column_index_unique",
+            "Index Cond": "(room_id = '25000000-0000-4000-8000-000000000001'::uuid)",
+            "Actual Rows": 80,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.028,
+            "Shared Hit Blocks": 3,
+            "Shared Read Blocks": 0
+          }
+        },
+        {
+          "case": "/api/showtimes/28000000-0000-4000-8000-00000000003f",
+          "sql": "select * from \"showtime_prices\" where \"showtime_id\" = $1 order by \"seat_type\" asc",
+          "bindings": [
+            "28000000-0000-4000-8000-00000000003f"
+          ],
+          "executionMs": {
+            "median": 0.03,
+            "p95": 0.038,
+            "max": 0.038
+          },
+          "planningMs": 0.022,
+          "plan": {
+            "Node Type": "Index Scan",
+            "Relation Name": "showtime_prices",
+            "Index Name": "showtime_prices_pkey",
+            "Index Cond": "(showtime_id = '28000000-0000-4000-8000-00000000003f'::uuid)",
+            "Actual Rows": 3,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.016,
+            "Shared Hit Blocks": 4,
+            "Shared Read Blocks": 0
+          }
+        },
+        {
+          "case": "room overlap check (existing schedule)",
+          "sql": "select \"id\" from \"showtimes\" where \"room_id\" = $1 and starts_at < $2::timestamptz + ($3 * interval '1 minute') and ends_at + ($4 * interval '1 minute') > $5::timestamptz limit $6",
+          "bindings": [
+            "25000000-0000-4000-8000-000000000001",
+            "2030-01-10T08:30:00.000Z",
+            15,
+            15,
+            "2030-01-10T07:00:00.000Z",
+            1
+          ],
+          "executionMs": {
+            "median": 0.037,
+            "p95": 0.046,
+            "max": 0.046
+          },
+          "planningMs": 0.037,
+          "plan": {
+            "Node Type": "Limit",
+            "Actual Rows": 1,
+            "Actual Loops": 1,
+            "Actual Total Time": 0.021,
+            "Shared Hit Blocks": 5,
+            "Shared Read Blocks": 0,
+            "Plans": [
+              {
+                "Node Type": "Index Scan",
+                "Relation Name": "showtimes",
+                "Index Name": "showtimes_room_start_idx",
+                "Index Cond": "((room_id = '25000000-0000-4000-8000-000000000001'::uuid) AND (starts_at < ('2030-01-10 08:30:00+00'::timestamp with time zone + '00:15:00'::interval)))",
+                "Filter": "((ends_at + '00:15:00'::interval) > '2030-01-10 07:00:00+00'::timestamp with time zone)",
+                "Actual Rows": 1,
+                "Actual Loops": 1,
+                "Actual Total Time": 0.02,
+                "Shared Hit Blocks": 5,
+                "Shared Read Blocks": 0,
+                "Rows Removed by Filter": 12
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

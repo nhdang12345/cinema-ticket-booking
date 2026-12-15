@@ -25,6 +25,8 @@ B2 nạp dữ liệu demo gồm 3 rạp, 30 phim và 500 suất khi catalog tr�
 
 Test DB tạo schema tạm riêng trong `cinema_test`.
 
+B7 cung cấp `npm.cmd run perf:catalog -w services/api` để đo HTTP và EXPLAIN ANALYZE/BUFFERS trên fixture B2 trong schema tạm, kiểm tra số query theo pageSize và timeout PostgreSQL thật. Kết quả local giữ nguyên index B1, không có migration/API mới. [Số đo, giới hạn và cách chạy lại](../../docs/tv2/performance.md).
+
 ### Reset catalog trước khi chạy Playwright
 
 Đặt `DATABASE_URL_TEST` trỏ tới CSDL `cinema_test` dành riêng cho E2E. Chạy service API của bộ test với `NODE_ENV=test` để dùng cùng CSDL. Từ gốc repo, chạy trước khi bắt đầu suite.

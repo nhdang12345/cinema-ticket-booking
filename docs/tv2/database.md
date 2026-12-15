@@ -83,3 +83,5 @@ B1 dùng 16 index từ PK/UNIQUE và 5 B-tree cho đường truy vấn chính.
 | `movies` | `(release_date DESC, id ASC)` |
 
 Seed có 500 suất và 480 đơn vị ghế. Ưu tiên đo danh sách phim/suất, kiểm tra trùng lịch, đọc sơ đồ và tra giá. So sánh `EXPLAIN (ANALYZE, BUFFERS)` trước/sau với cùng dữ liệu. Dùng JOIN hoặc batch để tránh N+1, và `EXISTS` khi lọc phim theo suất để tránh đếm trùng.
+
+Công cụ B7 lấy SQL thực tế từ router/service, đo HTTP và EXPLAIN trong schema tạm của `cinema_test`; kiểm tra số query theo pageSize và timeout PostgreSQL thật. Kết quả local 11/12/2026 giữ nguyên 21 index B1: các truy vấn lọc dùng index hiện có, count diện rộng chọn Seq Scan và API danh sách vẫn dưới mục tiêu 200 ms trong hai quy mô đã đo. Không thêm migration B7. [Phương pháp, số đo và giới hạn](performance.md).
