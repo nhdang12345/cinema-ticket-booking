@@ -48,10 +48,10 @@ npm test                  # chạy test toàn bộ
 
 | Vai trò | Email | Mật khẩu |
 | --- | --- | --- |
-| Admin | _(cập nhật sau task A1)_ | |
-| Quản lý rạp | | |
-| Nhân viên rạp | | |
-| Khách hàng | | |
+| Admin | `admin@cinema.local` | `Demo@1234` |
+| Quản lý rạp | `manager.a@cinema.local` / `manager.b@cinema.local` | `Demo@1234` |
+| Nhân viên rạp | `staff.a@cinema.local` | `Demo@1234` |
+| Khách hàng | `customer@cinema.local` | `Demo@1234` |
 
 ## Thành viên
 

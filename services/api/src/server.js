@@ -1,19 +1,26 @@
-import { loadConfig } from './config.js';
+import { loadEnv } from './config/env.js';
 import { createApp, logger } from './app.js';
 import { createDb } from './db.js';
+import { createAuthenticate } from './middlewares/auth.js';
+import { createRateLimiters } from './middlewares/security.js';
+import { createAuthRouter } from './modules/auth/auth.routes.js';
 import { createCinemaRouter } from './modules/cinemas/router.js';
 import { createCatalogRouter } from './modules/catalog/router.js';
 import { createShowtimeRouter } from './modules/showtimes/router.js';
 import { createShowtimeService } from './modules/showtimes/service.js';
 import { startShowtimeJob } from './modules/showtimes/job.js';
 
-const config = loadConfig();
-const db = createDb(config.NODE_ENV);
+const config = loadEnv();
+const db = createDb(config.NODE_ENV, config.DATABASE_URL);
+const { loginLimiter } = createRateLimiters(config);
 
 const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
+  config,
   routes: [
+    ['/api/auth', createAuthRouter({ db, config, loginLimiter })],
+    ['/api/admin', createAuthenticate(config)],
     ['/api', createCinemaRouter({ db })],
     ['/api', createCatalogRouter({ db })],
     ['/api', createShowtimeRouter({ db })],

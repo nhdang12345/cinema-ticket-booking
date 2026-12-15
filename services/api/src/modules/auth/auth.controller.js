@@ -1,0 +1,75 @@
+export const REFRESH_COOKIE_NAME = 'refresh_token';
+
+/**
+ * @param {ReturnType<import('./auth.service.js').createAuthService>} service
+ * @param {{ COOKIE_SECURE: boolean, REFRESH_COOKIE_PATH: string, JWT_REFRESH_TTL_DAYS: number }} config
+ */
+export function createAuthController(service, config) {
+  const cookieOptions = {
+    httpOnly: true,
+    secure: config.COOKIE_SECURE,
+    sameSite: 'strict',
+    path: config.REFRESH_COOKIE_PATH,
+    maxAge: config.JWT_REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000,
+  };
+
+  const clearCookieOptions = {
+    httpOnly: true,
+    secure: config.COOKIE_SECURE,
+    sameSite: 'strict',
+    path: config.REFRESH_COOKIE_PATH,
+  };
+
+  return {
+    async register(req, res, next) {
+      try {
+        const result = await service.register(req.valid.body);
+        return res.status(201).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async login(req, res, next) {
+      try {
+        const { accessToken, rawRefreshToken, user } = await service.login(req.valid.body);
+        res.cookie(REFRESH_COOKIE_NAME, rawRefreshToken, cookieOptions);
+        return res.status(200).json({ accessToken, user });
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async refresh(req, res, next) {
+      try {
+        const rawToken = req.cookies?.[REFRESH_COOKIE_NAME];
+        const { accessToken, rawRefreshToken, user } = await service.refresh(rawToken);
+        res.cookie(REFRESH_COOKIE_NAME, rawRefreshToken, cookieOptions);
+        return res.status(200).json({ accessToken, user });
+      } catch (err) {
+        res.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+        return next(err);
+      }
+    },
+
+    async logout(req, res, next) {
+      try {
+        const rawToken = req.cookies?.[REFRESH_COOKIE_NAME];
+        await service.logout(rawToken);
+        res.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+        return res.status(204).send();
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async me(req, res, next) {
+      try {
+        const result = await service.getMe(req.user.id);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+  };
+}
