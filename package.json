@@ -15,7 +15,8 @@
     "dev:payment": "npm run dev -w services/payment",
     "dev:notification": "npm run dev -w services/notification",
     "test": "npm test --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
     "build": "npm run build --workspaces --if-present",
     "migrate": "npm run migrate -w services/api",
     "seed": "npm run seed -w services/api",
@@ -23,7 +24,12 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
-    "@vitest/coverage-v8": "5.1.2"
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0"
   }
 }
