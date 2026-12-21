@@ -52,3 +52,15 @@ export function toSafeUser(user) {
     updatedAt: user.updated_at,
   };
 }
+
+export const verifyEmailSchema = z.object({
+  token: z.string({ required_error: 'Token xác thực là bắt buộc' }).trim().min(1, 'Token không hợp lệ'),
+});
+
+export const resendVerificationSchema = z.object({
+  email: z
+    .string({ required_error: 'Email là bắt buộc' })
+    .trim()
+    .toLowerCase()
+    .email('Email không hợp lệ'),
+});

@@ -67,6 +67,11 @@ const envSchema = z
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(1000),
     AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
     AUTH_LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+    EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().int().positive().default(24),
+    NOTIFICATION_SERVICE_URL: z.string().url().default('http://localhost:4002'),
+    WEB_BASE_URL: z.string().url().default('http://localhost:5173'),
+    AUTH_RESEND_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
+    AUTH_RESEND_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   })
   .superRefine((data, ctx) => {
     if (!data.DATABASE_URL && (!data.POSTGRES_USER || !data.POSTGRES_PASSWORD)) {

@@ -50,14 +50,15 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
   });
 
   beforeEach(async () => {
+    await db('email_verifications').del();
     await db('refresh_tokens').del();
     await db('users').del();
 
-    const { loginLimiter } = createRateLimiters(config);
+    const { loginLimiter, resendLimiter } = createRateLimiters(config);
     app = createApp({
       serviceName: 'api',
       config,
-      routes: [['/api/auth', createAuthRouter({ db, config, loginLimiter })]],
+      routes: [['/api/auth', createAuthRouter({ db, config, loginLimiter, resendLimiter })]],
     });
   });
 
@@ -225,5 +226,147 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
       password: 'WrongPassword',
     });
     expect(limited.status).toBe(429);
+  });
+
+  it('A2: đăng ký gửi link #token=, xác thực email idempotent kể cả sau revoke, và chặn login khi REQUIRE_EMAIL_VERIFICATION=true', async () => {
+    const sentEmails = [];
+    const mockMailer = {
+      async sendVerificationEmail(payload) {
+        sentEmails.push(payload);
+        return { sent: true };
+      },
+    };
+    const strictConfig = {
+      ...config,
+      REQUIRE_EMAIL_VERIFICATION: true,
+      AUTH_RESEND_RATE_LIMIT_MAX: 3,
+    };
+    const { loginLimiter, resendLimiter } = createRateLimiters(strictConfig);
+    const strictApp = createApp({
+      serviceName: 'api',
+      config: strictConfig,
+      routes: [
+        [
+          '/api/auth',
+          createAuthRouter({ db, config: strictConfig, loginLimiter, resendLimiter, mailer: mockMailer }),
+        ],
+      ],
+    });
+
+    const reg = await request(strictApp).post('/api/auth/register').send({
+      email: 'VerifyUser@Example.com',
+      password: 'Password@123',
+      fullName: 'Verify User',
+    });
+    expect(reg.status).toBe(201);
+    expect(reg.body.emailSent).toBe(true);
+    expect(sentEmails).toHaveLength(1);
+    expect(sentEmails[0].verifyUrl).toContain('/verify-email#token=');
+    expect(sentEmails[0].verifyUrl).not.toContain('?token=');
+
+    const token1 = sentEmails[0].verifyUrl.split('#token=')[1];
+    const savedTokens = await db('email_verifications').select('*');
+    expect(savedTokens).toHaveLength(1);
+    expect(savedTokens[0].token_hash).not.toBe(token1);
+
+    // Chưa xác thực -> login bị 403 EMAIL_NOT_VERIFIED
+    const unverifiedLogin = await request(strictApp).post('/api/auth/login').send({
+      email: 'verifyuser@example.com',
+      password: 'Password@123',
+    });
+    expect(unverifiedLogin.status).toBe(403);
+    expect(unverifiedLogin.body.error.code).toBe('EMAIL_NOT_VERIFIED');
+
+    // Tạo thêm token2 (giả lập đã qua cooldown bằng cách lùi created_at của token1)
+    await db('email_verifications').update({ created_at: db.raw("NOW() - INTERVAL '120 seconds'") });
+    const resendRes = await request(strictApp)
+      .post('/api/auth/resend-verification')
+      .send({ email: 'verifyuser@example.com' });
+    expect(resendRes.status).toBe(200);
+    await new Promise((r) => setTimeout(r, 100));
+    expect(sentEmails).toHaveLength(2);
+    const token2 = sentEmails[1].verifyUrl.split('#token=')[1];
+
+    // Xác thực bằng token2 -> 200
+    const verify2 = await request(strictApp).post('/api/auth/verify-email').send({ token: token2 });
+    expect(verify2.status).toBe(200);
+    expect(verify2.body).toEqual({ verified: true, alreadyVerified: false });
+
+    // Bấm lại token1 (đã bị revoked_at) -> vẫn trả 200 idempotent
+    const verify1Again = await request(strictApp).post('/api/auth/verify-email').send({ token: token1 });
+    expect(verify1Again.status).toBe(200);
+    expect(verify1Again.body).toEqual({ verified: true, alreadyVerified: true });
+
+    // Đã xác thực -> login thành công 200
+    const verifiedLogin = await request(strictApp).post('/api/auth/login').send({
+      email: 'verifyuser@example.com',
+      password: 'Password@123',
+    });
+    expect(verifiedLogin.status).toBe(200);
+
+    // Tài khoản bị locked_at -> login bị 403 ACCOUNT_LOCKED dù đã xác thực
+    await db('users').where({ email: 'verifyuser@example.com' }).update({ locked_at: db.fn.now() });
+    const lockedLogin = await request(strictApp).post('/api/auth/login').send({
+      email: 'verifyuser@example.com',
+      password: 'Password@123',
+    });
+    expect(lockedLogin.status).toBe(403);
+    expect(lockedLogin.body.error.code).toBe('ACCOUNT_LOCKED');
+
+    // Token sai -> 400 INVALID_VERIFICATION_TOKEN
+    const badToken = await request(strictApp).post('/api/auth/verify-email').send({ token: 'invalid_tok' });
+    expect(badToken.status).toBe(400);
+    expect(badToken.body.error.code).toBe('INVALID_VERIFICATION_TOKEN');
+  });
+
+  it('A2: resend-verification trả 429 khi vượt IP limit và có thời gian phản hồi đồng đều giữa các nhánh', async () => {
+    const { loginLimiter, resendLimiter } = createRateLimiters({
+      ...config,
+      AUTH_RESEND_RATE_LIMIT_MAX: 3,
+    });
+    const limitedApp = createApp({
+      serviceName: 'api',
+      config,
+      routes: [['/api/auth', createAuthRouter({ db, config, loginLimiter, resendLimiter })]],
+    });
+
+    for (let i = 0; i < 3; i += 1) {
+      const ok = await request(limitedApp)
+        .post('/api/auth/resend-verification')
+        .send({ email: 'nobody@example.com' });
+      expect(ok.status).toBe(200);
+    }
+    const blocked = await request(limitedApp)
+      .post('/api/auth/resend-verification')
+      .send({ email: 'nobody@example.com' });
+    expect(blocked.status).toBe(429);
+
+    // Đo thời gian phản hồi trung bình với app không giới hạn rate limit
+    const unlimitedApp = createApp({
+      serviceName: 'api',
+      config,
+      routes: [['/api/auth', createAuthRouter({ db, config })]],
+    });
+    await request(unlimitedApp).post('/api/auth/register').send({
+      email: 'timing@example.com',
+      password: 'Password@123',
+      fullName: 'Timing User',
+    });
+
+    async function measureAvgMs(email) {
+      let total = 0;
+      const runs = 20;
+      for (let i = 0; i < runs; i += 1) {
+        const start = performance.now();
+        const res = await request(unlimitedApp).post('/api/auth/resend-verification').send({ email });
+        total += performance.now() - start;
+        expect(res.status).toBe(200);
+      }
+      return total / runs;
+    }
+
+    const avgMissing = await measureAvgMs('missing-user@example.com');
+    const avgExisting = await measureAvgMs('timing@example.com');
+    expect(Math.abs(avgExisting - avgMissing)).toBeLessThan(15);
   });
 });

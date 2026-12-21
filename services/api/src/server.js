@@ -12,14 +12,14 @@ import { startShowtimeJob } from './modules/showtimes/job.js';
 
 const config = loadEnv();
 const db = createDb(config.NODE_ENV, config.DATABASE_URL);
-const { loginLimiter } = createRateLimiters(config);
+const { loginLimiter, resendLimiter } = createRateLimiters(config);
 
 const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
   config,
   routes: [
-    ['/api/auth', createAuthRouter({ db, config, loginLimiter })],
+    ['/api/auth', createAuthRouter({ db, config, loginLimiter, resendLimiter, logger })],
     ['/api/admin', createAuthenticate(config)],
     ['/api', createCinemaRouter({ db })],
     ['/api', createCatalogRouter({ db })],

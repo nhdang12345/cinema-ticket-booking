@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { SignJWT } from 'jose';
 
+
 export const REFRESH_TOKEN_BYTES = 48;
 
 /**
@@ -35,5 +36,15 @@ export function generateRefreshToken() {
  * @param {string} rawToken
  */
 export function hashRefreshToken(rawToken) {
+  return createHash('sha256').update(rawToken, 'utf8').digest('hex');
+}
+
+export const EMAIL_VERIFICATION_BYTES = 32;
+
+export function generateVerificationToken() {
+  return randomBytes(EMAIL_VERIFICATION_BYTES).toString('base64url');
+}
+
+export function hashToken(rawToken) {
   return createHash('sha256').update(rawToken, 'utf8').digest('hex');
 }

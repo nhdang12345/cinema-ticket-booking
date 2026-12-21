@@ -2,17 +2,69 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { AppError } from '../../utils/errors.js';
 import { toSafeUser } from './auth.schemas.js';
-import { generateRefreshToken, hashRefreshToken, signAccessToken } from './auth.tokens.js';
+import {
+  generateRefreshToken,
+  generateVerificationToken,
+  hashRefreshToken,
+  hashToken,
+  signAccessToken,
+} from './auth.tokens.js';
 
 // Hash giả hợp lệ để chống timing attack khi email không tồn tại
 const DUMMY_BCRYPT_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8h7rY8wN0oY3bP7E9l6u1J6k9z8e5W';
 
 /**
- * @param {{ db: import('knex').Knex, repo: ReturnType<import('./auth.repository.js').createAuthRepository>, config: any }} deps
+ * @param {{
+ *   db: import('knex').Knex,
+ *   repo: ReturnType<import('./auth.repository.js').createAuthRepository>,
+ *   config: any,
+ *   mailer: ReturnType<import('./auth.mailer.js').createAuthMailer>,
+ *   logger?: any,
+ * }} deps
  */
-export function createAuthService({ db, repo, config }) {
+export function createAuthService({ db, repo, config, mailer, logger }) {
+  if (!mailer) {
+    throw new Error('Thiếu mailer khi khởi tạo authService');
+  }
+
   function getRefreshExpiresAt() {
     return new Date(Date.now() + config.JWT_REFRESH_TTL_DAYS * 24 * 60 * 60 * 1000);
+  }
+
+  async function processResendInBackground(email) {
+    const user = await repo.findUserByEmail(email);
+    if (!user || user.email_verified_at || user.locked_at) return;
+
+    const pendingMail = await db.transaction(async (trx) => {
+      const lockedUser = await repo.findUserByIdForUpdate(user.id, trx);
+      if (!lockedUser || lockedUser.email_verified_at || lockedUser.locked_at) return null;
+
+      const inCooldown = await repo.hasRecentEmailVerification(user.id, 60, trx);
+      if (inCooldown) return null;
+
+      const hourlyCount = await repo.countEmailVerificationsInLastHour(user.id, trx);
+      if (hourlyCount >= 5) return null;
+
+      await repo.revokePendingEmailVerifications(user.id, trx);
+      const rawVerifyToken = generateVerificationToken();
+      await repo.insertEmailVerification(
+        {
+          userId: user.id,
+          tokenHash: hashToken(rawVerifyToken),
+          ttlHours: config.EMAIL_VERIFICATION_TTL_HOURS,
+        },
+        trx,
+      );
+      return {
+        to: lockedUser.email,
+        fullName: lockedUser.full_name,
+        verifyUrl: new URL(`/verify-email#token=${rawVerifyToken}`, config.WEB_BASE_URL).href,
+      };
+    });
+
+    if (pendingMail) {
+      await mailer.sendVerificationEmail(pendingMail);
+    }
   }
 
   return {
@@ -25,16 +77,88 @@ export function createAuthService({ db, repo, config }) {
         throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email đã được sử dụng');
       }
 
+      const rawVerifyToken = generateVerificationToken();
+      const verifyTokenHash = hashToken(rawVerifyToken);
       const passwordHash = await bcrypt.hash(password, config.BCRYPT_COST);
+
+      let user;
       try {
-        const user = await repo.createUser({ email, passwordHash, fullName, phone });
-        return { user: toSafeUser(user) };
+        user = await db.transaction(async (trx) => {
+          const created = await repo.createUser({ email, passwordHash, fullName, phone }, trx);
+          await repo.insertEmailVerification(
+            {
+              userId: created.id,
+              tokenHash: verifyTokenHash,
+              ttlHours: config.EMAIL_VERIFICATION_TTL_HOURS,
+            },
+            trx,
+          );
+          return created;
+        });
       } catch (err) {
-        if (err?.code === '23505') {
+        if (err?.code === '23505' && err?.constraint === 'users_email_lower_unique') {
           throw new AppError(409, 'EMAIL_ALREADY_EXISTS', 'Email đã được sử dụng');
         }
         throw err;
       }
+
+      const verifyUrl = new URL(`/verify-email#token=${rawVerifyToken}`, config.WEB_BASE_URL).href;
+      const { sent: emailSent } = await mailer.sendVerificationEmail({
+        to: user.email,
+        fullName: user.full_name,
+        verifyUrl,
+      });
+
+      return { user: toSafeUser(user), emailSent };
+    },
+
+    /**
+     * Xác thực email từ token (khóa users trước email_verifications để chống deadlock).
+     */
+    async verifyEmail(rawToken) {
+      const tokenHash = hashToken(rawToken);
+
+      const outcome = await db.transaction(async (trx) => {
+        const preview = await repo.findEmailVerificationByHash(tokenHash, trx);
+        if (!preview) return { status: 'INVALID' };
+
+        const user = await repo.findUserByIdForUpdate(preview.user_id, trx);
+        if (!user || user.locked_at) return { status: 'INVALID' };
+
+        const record = await repo.findEmailVerificationByHashForUpdate(tokenHash, trx);
+        if (!record) return { status: 'INVALID' };
+
+        if (user.email_verified_at !== null && (record.used_at !== null || record.revoked_at !== null)) {
+          return { status: 'OK', alreadyVerified: true };
+        }
+
+        const isValid = await repo.isEmailVerificationValid(record.id, trx);
+        if (!isValid) return { status: 'INVALID' };
+
+        await repo.markEmailVerificationUsed(record.id, trx);
+        await repo.revokePendingEmailVerifications(user.id, trx);
+        await repo.markUserEmailVerified(user.id, trx);
+        return { status: 'OK', alreadyVerified: false };
+      });
+
+      if (outcome.status !== 'OK') {
+        throw new AppError(400, 'INVALID_VERIFICATION_TOKEN', 'Liên kết xác thực không hợp lệ hoặc đã hết hạn');
+      }
+
+      return { verified: true, alreadyVerified: outcome.alreadyVerified };
+    },
+
+    /**
+     * Gửi lại email xác thực (chạy nền để thời gian phản hồi đồng đều cho mọi nhánh).
+     */
+    async resendVerification(email) {
+      processResendInBackground(email).catch((err) => {
+        logger?.error({ err, action: 'resend_verification' }, 'Lỗi khi xử lý gửi lại email xác thực');
+      });
+
+      return {
+        message: 'Nếu email tồn tại và chưa xác thực, hệ thống đã gửi lại liên kết xác thực.',
+      };
     },
 
     /**
