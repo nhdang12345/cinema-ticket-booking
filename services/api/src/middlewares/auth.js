@@ -24,6 +24,7 @@ export function createAuthenticate(config) {
         algorithms: ['HS256'],
         issuer: config.JWT_ISSUER,
         audience: config.JWT_AUDIENCE,
+        requiredClaims: ['exp'],
       });
 
       if (!payload.sub || typeof payload.role !== 'string') {
