@@ -15,15 +15,23 @@
     "dev:payment": "npm run dev -w services/payment",
     "dev:notification": "npm run dev -w services/notification",
     "test": "npm test --workspaces --if-present",
-    "lint": "npm run lint --workspaces --if-present",
+    "lint": "eslint . --max-warnings 0",
+    "lint:fix": "eslint . --fix",
     "build": "npm run build --workspaces --if-present",
+    "migrate": "npm run migrate -w services/api",
+    "seed": "npm run seed -w services/api",
     "test:e2e": "playwright test",
     "openapi:lint": "npm run openapi:generate -w services/api && redocly lint --extends minimal services/api/openapi.generated.json"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
     "@redocly/cli": "^2.89.0",
-    "@vitest/coverage-v8": "5.1.2"
+    "@vitest/coverage-v8": "5.1.2",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.15.0"
   }
 }

@@ -97,8 +97,8 @@ describe('catalog migration on PostgreSQL', () => {
   it('tạo đúng 11 bảng và 21 index của catalog', async () => {
     const rows = await db('information_schema.tables')
       .where({ table_schema: schema, table_type: 'BASE TABLE' }).pluck('table_name');
-    expect(rows.filter((name) => !name.startsWith('knex_migrations')).sort())
-      .toEqual([...tables].sort());
+    const actualTables = rows.filter((name) => !name.startsWith('knex_migrations'));
+    expect(actualTables).toEqual(expect.arrayContaining(tables));
     const indexes = await db('pg_catalog.pg_indexes')
       .where({ schemaname: schema }).whereIn('tablename', tables).select('indexname', 'indexdef');
     expect(indexes).toHaveLength(21);

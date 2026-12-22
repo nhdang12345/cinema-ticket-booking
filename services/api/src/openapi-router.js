@@ -13,7 +13,7 @@ export function createOpenApiRouter() {
     },
   };
 
-  router.get('/openapi.json', (req, res) => res.json(document));
+  router.get('/openapi.json', (_req, res) => res.json(document));
   router.use('/docs', swaggerUi.serveFiles(null, options), swaggerUi.setup(null, options));
   return router;
 }

@@ -1,0 +1,30 @@
+# Module Auth (`services/api/src/modules/auth`)
+
+## Chức năng
+
+Cung cấp xác thực người dùng bằng JWT Access Token (HS256, 15 phút) và Refresh Token xoay vòng lưu trong cookie `HttpOnly` (7 ngày, phát hiện dùng lại và thu hồi cả họ token).
+
+## Endpoint (`/api/auth`)
+
+| Method | Path | Mô tả | Bảo vệ |
+| --- | --- | --- | --- |
+| POST | `/api/auth/register` | Đăng ký tài khoản `customer` | `validate`, `noStore` |
+| POST | `/api/auth/login` | Đăng nhập, cấp access token + cookie refresh | `loginLimiter`, `validate`, `noStore` |
+| POST | `/api/auth/refresh` | Xoay vòng refresh token, cấp access token mới | `requireAllowedOrigin`, `noStore` |
+| POST | `/api/auth/logout` | Đăng xuất idempotent (204), thu hồi họ token | `requireAllowedOrigin`, `noStore` |
+| GET | `/api/auth/me` | Lấy thông tin người dùng hiện tại | `authenticate`, `noStore` |
+
+## Bảng dữ liệu
+
+- `users`: `id` (UUID), `email` (duy nhất không phân biệt hoa thường), `password_hash`, `full_name`, `phone`, `role` (`customer`, `staff`, `manager`, `admin`), `cinema_id` (bắt buộc với `staff`/`manager`), `email_verified_at`, `locked_at`, `created_at`, `updated_at`.
+- `refresh_tokens`: `id` (UUID), `user_id` (FK → `users.id` cascade), `family_id`, `token_hash` (SHA-256 duy nhất), `expires_at`, `used_at`, `revoked_at`, `replaced_by_id`, `created_at`.
+
+## Cách test
+
+```bash
+# Chạy toàn bộ unit test (không cần CSDL)
+npm test -w services/api
+
+# Chạy cả test tích hợp (cần PostgreSQL test)
+TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/cinema_test npm test -w services/api
+```

@@ -25,6 +25,8 @@ B2 nạp dữ liệu demo gồm 3 rạp, 30 phim và 500 suất khi catalog tr�
 
 Test DB tạo schema tạm riêng trong `cinema_test`.
 
+B7 cung cấp `npm.cmd run perf:catalog -w services/api` để đo HTTP và EXPLAIN ANALYZE/BUFFERS trên fixture B2 trong schema tạm, kiểm tra số query theo pageSize và timeout PostgreSQL thật. Kết quả local giữ nguyên index B1, không có migration/API mới. [Số đo, giới hạn và cách chạy lại](../../docs/tv2/performance.md).
+
 ### Reset catalog trước khi chạy Playwright
 
 Đặt `DATABASE_URL_TEST` trỏ tới CSDL `cinema_test` dành riêng cho E2E. Chạy service API của bộ test với `NODE_ENV=test` để dùng cùng CSDL. Từ gốc repo, chạy trước khi bắt đầu suite.
@@ -38,9 +40,12 @@ Lệnh xóa catalog và các dòng ở bảng có khóa ngoại phụ thuộc, r
 
 ## Endpoint
 
+Health check dùng URL đầy đủ `GET /health` để kiểm tra service còn sống và `GET /health/ready` để kiểm tra CSDL sẵn sàng; cả hai nằm ngoài prefix `/api`.
+
+Các path nghiệp vụ trong bảng dưới đây tương đối với base `/api`. Ví dụ `/movies` là `http://localhost:4000/api/movies` khi gọi trực tiếp service. SPA dùng `VITE_API_URL=/api` trong `.env` ở gốc repo và tiếp tục gọi `api.get('/movies')`. Vite, nginx trong Docker và Vercel proxy `/api/*` sang service lõi. [Cấu hình và kiểm tra proxy](../../docs/tv2/runbook.md#base-url-và-proxy-frontend)
+
 | Method | Path | Mô tả |
 | --- | --- | --- |
-| GET | /health | Kiểm tra service còn sống |
 | GET | /cinemas, /cinemas/:id | Danh sách/chi tiết rạp active |
 | GET/POST | /admin/cinemas | Danh sách/tạo rạp (admin) |
 | GET/PATCH/DELETE | /admin/cinemas/:id | Chi tiết/sửa/xóa rạp (admin) |

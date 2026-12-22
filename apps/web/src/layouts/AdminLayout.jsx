@@ -27,7 +27,7 @@ function navClass({ isActive }) {
 }
 
 export default function AdminLayout() {
-  const { user, clearSession } = useAuth();
+  const { user, logout } = useAuth();
   const [open, setOpen] = useState(false);
   const items = ADMIN_NAV.filter((item) => user && item.roles.includes(user.role));
 
@@ -74,7 +74,7 @@ export default function AdminLayout() {
                 {user.fullName} <span className="text-muted-foreground">({user.role})</span>
               </span>
             )}
-            <Button variant="outline" size="sm" onClick={clearSession}>
+            <Button variant="outline" size="sm" onClick={logout}>
               Đăng xuất
             </Button>
           </div>

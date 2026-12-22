@@ -4,6 +4,8 @@ Module TV2 dùng `showtimes`, `showtime_prices` và các bảng catalog B1. Khô
 
 ## Endpoint
 
+Các path dưới đây tương đối với base `/api`: `/showtimes` có URL đầy đủ `/api/showtimes`. SPA dùng `VITE_API_URL=/api` và gọi `api.get('/showtimes')`. [Cấu hình và kiểm tra proxy](../../../../../docs/tv2/runbook.md#base-url-và-proxy-frontend)
+
 | Method | Path | Quyền và hành vi |
 | --- | --- | --- |
 | GET | `/admin/showtimes` | Admin hoặc manager đúng rạp; phân trang, `cinemaId/roomId/status/movieId/date/format/timeFrom/timeTo`, sort `startsAt:asc/desc` |

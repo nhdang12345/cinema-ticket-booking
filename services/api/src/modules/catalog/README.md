@@ -6,6 +6,8 @@ CRUD thể loại, phim, bảng giá và combo. Dùng các bảng B1 `genres`, `
 
 ## Endpoint
 
+Các path dưới đây tương đối với base `/api`: `/movies` có URL đầy đủ `/api/movies`. SPA dùng `VITE_API_URL=/api` và gọi `api.get('/movies')`. [Cấu hình và kiểm tra proxy](../../../../../docs/tv2/runbook.md#base-url-và-proxy-frontend)
+
 | Method | Path | Quyền |
 | --- | --- | --- |
 | GET | `/genres` | Public |
