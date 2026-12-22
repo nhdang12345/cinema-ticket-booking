@@ -310,6 +310,7 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     const token1 = sentEmails[0].verifyUrl.split('#token=')[1];
     const savedTokens = await db('email_verifications').select('*');
     expect(savedTokens).toHaveLength(1);
+    expect(sentEmails[0].verificationId).toBe(savedTokens[0].id);
     expect(savedTokens[0].token_hash).not.toBe(token1);
 
     // Chưa xác thực -> login bị 403 EMAIL_NOT_VERIFIED
@@ -328,6 +329,7 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     expect(resendRes.status).toBe(200);
     await new Promise((r) => setTimeout(r, 100));
     expect(sentEmails).toHaveLength(2);
+    expect(sentEmails[1].verificationId).not.toBe(sentEmails[0].verificationId);
     const token2 = sentEmails[1].verifyUrl.split('#token=')[1];
 
     // Xác thực bằng token2 -> 200

@@ -31,3 +31,9 @@ npm test -w services/api
 # Chạy cả test tích hợp (cần PostgreSQL test)
 TEST_DATABASE_URL=postgres://postgres:postgres@localhost:5432/cinema_test npm test -w services/api
 ```
+
+## Gửi email xác thực qua Notification
+
+Đăng ký và gửi lại email gọi `POST /api/internal/notifications/email` với mẫu `verify_email`. Core dùng ID của bản ghi xác thực trong `Idempotency-Key`. Trường `emailSent` báo Notification đã nhận yêu cầu gửi. Worker của Notification chuyển thư sang SMTP sau đó.
+
+Đặt cùng `NOTIFICATION_API_KEY` cho Core và Notification. Khi chạy Core ngoài Docker, đặt `NOTIFICATION_SERVICE_URL` đến origin của Notification. Compose dùng `http://notification:4002`. Đặt `WEB_BASE_URL` theo origin frontend, ví dụ `http://localhost:8080` khi chạy web bằng Compose.

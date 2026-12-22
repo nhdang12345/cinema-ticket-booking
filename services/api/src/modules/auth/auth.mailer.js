@@ -1,33 +1,42 @@
-/**
- * Adapter gửi email xác thực sang services/notification (TV3).
- * Ở môi trường test/dev chưa bật notification service, có thể fallback log cảnh báo.
- */
-
 export function createAuthMailer({ config, logger }) {
-    return {
-        async sendVerificationEmail({ to, fullName, verifyUrl }) {
-            if (config.NODE_ENV === 'test')
-                return { sent: true };
+  const { NOTIFICATION_SERVICE_URL: serviceUrl, NOTIFICATION_API_KEY: apiKey } = config;
+  const endpoint = new URL('/api/internal/notifications/email', serviceUrl);
 
-            try {
-                const res = await fetch(`${config.NOTIFICATION_SERVICE_URL}/internal/emails/verify`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ to, fullName, verifyUrl }),
-                    signal: AbortSignal.timeout(5000),
-                });
+  return {
+    async sendVerificationEmail({ to, fullName, verifyUrl, verificationId }) {
+      if (!apiKey) {
+        logger?.warn('Thiếu NOTIFICATION_API_KEY để gửi email xác thực');
+        return { sent: false };
+      }
 
-                if (!res.ok) {
-                    logger?.warn({ status: res.status }, 'Notification service trả lỗi khi gửi email xác thực');
-                    return { sent: false };
-                }
-                return { sent: true };
-            }
-            catch (err) {
-                // Không để lỗi gửi mail tạm thời làm hỏng API đăng ký; user có thể bấm gửi lại
-                logger?.warn({ err: err.message }, 'Không kết nối được notification service để gửi email xác thực');
-                return { sent: false };
-            }
-        },
-    };
+      try {
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Service-Api-Key': apiKey,
+            'Idempotency-Key': `verify-email:${verificationId}`,
+          },
+          body: JSON.stringify({
+            template: 'verify_email',
+            recipient: to,
+            data: { fullName, verificationUrl: verifyUrl },
+          }),
+          redirect: 'error',
+          signal: AbortSignal.timeout(5000),
+        });
+
+        if (response.status !== 202) {
+          logger?.warn({ status: response.status }, 'Notification chưa nhận yêu cầu gửi email xác thực');
+          return { sent: false };
+        }
+
+        const { data } = await response.json();
+        return { sent: data?.status === 'queued' || data?.status === 'sent' };
+      } catch {
+        logger?.warn('Không nhận được phản hồi hợp lệ từ Notification khi gửi email xác thực');
+        return { sent: false };
+      }
+    },
+  };
 }

@@ -6,7 +6,7 @@ export const registerSchema = z.object({
     .trim()
     .toLowerCase()
     .email('Email không hợp lệ')
-    .max(255, 'Email tối đa 255 ký tự'),
+    .max(254, 'Email tối đa 254 ký tự'),
   password: z
     .string({ required_error: 'Mật khẩu là bắt buộc' })
     .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')

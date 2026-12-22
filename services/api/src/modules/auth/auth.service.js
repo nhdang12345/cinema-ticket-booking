@@ -47,7 +47,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
 
       await repo.revokePendingEmailVerifications(user.id, trx);
       const rawVerifyToken = generateVerificationToken();
-      await repo.insertEmailVerification(
+      const verification = await repo.insertEmailVerification(
         {
           userId: user.id,
           tokenHash: hashToken(rawVerifyToken),
@@ -56,6 +56,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
         trx,
       );
       return {
+        verificationId: verification.id,
         to: lockedUser.email,
         fullName: lockedUser.full_name,
         verifyUrl: new URL(`/verify-email#token=${rawVerifyToken}`, config.WEB_BASE_URL).href,
@@ -81,11 +82,11 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
       const verifyTokenHash = hashToken(rawVerifyToken);
       const passwordHash = await bcrypt.hash(password, config.BCRYPT_COST);
 
-      let user;
+      let registration;
       try {
-        user = await db.transaction(async (trx) => {
+        registration = await db.transaction(async (trx) => {
           const created = await repo.createUser({ email, passwordHash, fullName, phone }, trx);
-          await repo.insertEmailVerification(
+          const verification = await repo.insertEmailVerification(
             {
               userId: created.id,
               tokenHash: verifyTokenHash,
@@ -93,7 +94,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
             },
             trx,
           );
-          return created;
+          return { user: created, verificationId: verification.id };
         });
       } catch (err) {
         if (err?.code === '23505' && err?.constraint === 'users_email_lower_unique') {
@@ -102,8 +103,10 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
         throw err;
       }
 
+      const { user, verificationId } = registration;
       const verifyUrl = new URL(`/verify-email#token=${rawVerifyToken}`, config.WEB_BASE_URL).href;
       const { sent: emailSent } = await mailer.sendVerificationEmail({
+        verificationId,
         to: user.email,
         fullName: user.full_name,
         verifyUrl,
