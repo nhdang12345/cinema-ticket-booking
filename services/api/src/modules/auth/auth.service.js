@@ -88,14 +88,21 @@ export function createAuthService({ db, repo, config }) {
       }
 
       const tokenHash = hashRefreshToken(rawRefreshToken);
-      const now = new Date();
 
       const outcome = await db.transaction(async (trx) => {
+        const preview = await repo.findRefreshTokenByHash(tokenHash, trx);
+        if (!preview) {
+          return { status: 'INVALID' };
+        }
+
+        // Khóa nhóm trước khi khóa dòng token để xoay vòng và thu hồi chạy lần lượt.
+        await repo.lockRefreshTokenFamily(preview.family_id, trx);
         const tokenRow = await repo.findRefreshTokenByHashForUpdate(tokenHash, trx);
         if (!tokenRow) {
           return { status: 'INVALID' };
         }
 
+        const now = new Date();
         if (tokenRow.revoked_at !== null || tokenRow.used_at !== null) {
           await repo.revokeTokenFamily(tokenRow.family_id, now, trx);
           return { status: 'REUSE_DETECTED' };
@@ -151,10 +158,13 @@ export function createAuthService({ db, repo, config }) {
         return;
       }
       const tokenHash = hashRefreshToken(rawRefreshToken);
-      const tokenRow = await repo.findRefreshTokenByHash(tokenHash);
-      if (tokenRow) {
-        await repo.revokeTokenFamily(tokenRow.family_id, new Date());
-      }
+      await db.transaction(async (trx) => {
+        const tokenRow = await repo.findRefreshTokenByHash(tokenHash, trx);
+        if (!tokenRow) return;
+
+        await repo.lockRefreshTokenFamily(tokenRow.family_id, trx);
+        await repo.revokeTokenFamily(tokenRow.family_id, new Date(), trx);
+      });
     },
 
     /**
