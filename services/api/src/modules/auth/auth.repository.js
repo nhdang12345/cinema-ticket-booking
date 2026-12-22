@@ -30,6 +30,12 @@ export function createAuthRepository(db) {
       return trx('refresh_tokens').where({ token_hash: tokenHash }).first();
     },
 
+    async lockRefreshTokenFamily(familyId, trx) {
+      await trx.raw('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [
+        `refresh_token_family:${familyId}`,
+      ]);
+    },
+
     async findRefreshTokenByHashForUpdate(tokenHash, trx) {
       return trx('refresh_tokens').where({ token_hash: tokenHash }).forUpdate().first();
     },

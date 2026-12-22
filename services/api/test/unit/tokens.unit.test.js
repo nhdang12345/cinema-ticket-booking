@@ -1,5 +1,5 @@
 import { jwtVerify, SignJWT } from 'jose';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   generateRefreshToken,
   generateVerificationToken,
@@ -23,7 +23,13 @@ const sampleUser = {
 
 describe('auth.tokens (JWT & Refresh Token)', () => {
   it('ký access token HS256 hợp lệ với sub, role, iss, aud, exp', async () => {
-    const token = await signAccessToken(sampleUser, config);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    let token;
+    try {
+      token = await signAccessToken(sampleUser, config);
+    } finally {
+      vi.useRealTimers();
+    }
     const key = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
     const { payload, protectedHeader } = await jwtVerify(token, key, {
       algorithms: ['HS256'],
@@ -33,6 +39,7 @@ describe('auth.tokens (JWT & Refresh Token)', () => {
     expect(protectedHeader.alg).toBe('HS256');
     expect(payload.sub).toBe(sampleUser.id);
     expect(payload.role).toBe('customer');
+    expect(payload.exp - payload.iat).toBe(900);
   });
 
   it('từ chối token bị sửa payload', async () => {

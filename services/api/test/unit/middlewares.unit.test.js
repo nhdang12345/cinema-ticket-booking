@@ -1,3 +1,4 @@
+import { SignJWT } from 'jose';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { authorize, createAuthenticate, scopeToCinema } from '../../src/middlewares/auth.js';
@@ -53,6 +54,54 @@ describe('middlewares (auth, validate, security, errorHandler)', () => {
     const err = next.mock.calls[0][0];
     expect(err).toBeInstanceOf(AppError);
     expect(err.status).toBe(401);
+  });
+
+  it('authenticate trả 401 khi access token thiếu exp', async () => {
+    const key = new TextEncoder().encode(config.JWT_ACCESS_SECRET);
+    const token = await new SignJWT({ role: 'customer' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject('u-1')
+      .setIssuer(config.JWT_ISSUER)
+      .setAudience(config.JWT_AUDIENCE)
+      .setIssuedAt()
+      .sign(key);
+    const req = { get: () => `Bearer ${token}` };
+    const next = vi.fn();
+
+    await createAuthenticate(config)(req, {}, next);
+
+    expect(next).toHaveBeenCalledOnce();
+    const err = next.mock.calls[0][0];
+    expect(err).toBeInstanceOf(AppError);
+    expect(err.status).toBe(401);
+    expect(req.auth).toBeUndefined();
+  });
+
+  it('authenticate chấp nhận access token trước 15 phút và trả 401 đúng lúc hết hạn', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date('2026-01-01T10:00:00Z'));
+      const token = await signAccessToken({ id: 'u-1', role: 'customer' }, config);
+      const authenticate = createAuthenticate(config);
+      const get = () => `Bearer ${token}`;
+
+      vi.setSystemTime(new Date('2026-01-01T10:14:59Z'));
+      const validRequest = { get };
+      const nextValid = vi.fn();
+      await authenticate(validRequest, {}, nextValid);
+      expect(nextValid).toHaveBeenCalledExactlyOnceWith();
+      expect(validRequest.auth.userId).toBe('u-1');
+
+      vi.setSystemTime(new Date('2026-01-01T10:15:00Z'));
+      const expiredRequest = { get };
+      const nextExpired = vi.fn();
+      await authenticate(expiredRequest, {}, nextExpired);
+      expect(nextExpired).toHaveBeenCalledOnce();
+      expect(nextExpired.mock.calls[0][0]).toMatchObject({ status: 401, code: 'UNAUTHORIZED' });
+      expect(expiredRequest.auth).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('authorize cho phép đúng vai trò và trả 403 khi sai vai trò', () => {

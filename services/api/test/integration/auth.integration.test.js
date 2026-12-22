@@ -195,6 +195,49 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     expect(afterRevoke.status).toBe(401);
   });
 
+  it('A4: thu hồi cả nhóm khi refresh và logout chạy đồng thời', async () => {
+    const credentials = { email: 'family@cinema.local', password: 'Password@123' };
+    await request(app).post('/api/auth/register').send({ ...credentials, fullName: 'Family User' });
+    const login = await request(app).post('/api/auth/login').send(credentials);
+    expect(login.status).toBe(200);
+    const firstCookie = login.headers['set-cookie'][0].split(';')[0];
+
+    const rotated = await request(app).post('/api/auth/refresh')
+      .set('Origin', ALLOWED_ORIGIN).set('Cookie', firstCookie);
+    expect(rotated.status).toBe(200);
+    const currentCookie = rotated.headers['set-cookie'][0].split(';')[0];
+    const [{ family_id: familyId }] = await db('refresh_tokens').select('family_id');
+
+    const [refresh, logout] = await Promise.all([
+      request(app).post('/api/auth/refresh')
+        .set('Origin', ALLOWED_ORIGIN).set('Cookie', currentCookie),
+      request(app).post('/api/auth/logout')
+        .set('Origin', ALLOWED_ORIGIN).set('Cookie', firstCookie),
+    ]);
+
+    expect([200, 401]).toContain(refresh.status);
+    expect(logout.status).toBe(204);
+    const activeTokens = await db('refresh_tokens').where({ family_id: familyId }).whereNull('revoked_at');
+    expect(activeTokens).toHaveLength(0);
+  });
+
+  it('A4: refresh token đã hết hạn trả 401, xóa cookie và không cấp token thay thế', async () => {
+    const credentials = { email: 'expired@cinema.local', password: 'Password@123' };
+    await request(app).post('/api/auth/register').send({ ...credentials, fullName: 'Expired User' });
+    const login = await request(app).post('/api/auth/login').send(credentials);
+    expect(login.status).toBe(200);
+    const cookie = login.headers['set-cookie'][0].split(';')[0];
+    await db('refresh_tokens').update({ expires_at: db.raw("NOW() - INTERVAL '1 minute'") });
+
+    const response = await request(app).post('/api/auth/refresh')
+      .set('Origin', ALLOWED_ORIGIN).set('Cookie', cookie);
+
+    expect(response.status).toBe(401);
+    expect(response.headers['set-cookie'][0]).toMatch(/^refresh_token=;/);
+    const tokens = await db('refresh_tokens').select('used_at', 'replaced_by_id');
+    expect(tokens).toEqual([{ used_at: null, replaced_by_id: null }]);
+  });
+
   it('POST /api/auth/logout idempotent (204 kể cả không có cookie) và kiểm Origin', async () => {
     const badOrigin = await request(app)
       .post('/api/auth/logout')
