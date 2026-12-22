@@ -1,0 +1,164 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Cinema Auth A5",
+    "version": "1.0.0"
+  },
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "paths": {
+    "/api/auth/logout-all": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Đăng xuất tất cả phiên",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/ClearSession"
+          },
+          "401": {
+            "description": "JWT thiếu, không hợp lệ hoặc tài khoản không tồn tại."
+          },
+          "403": {
+            "description": "Origin không được phép."
+          }
+        }
+      }
+    },
+    "/api/auth/change-password": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Đổi mật khẩu và thu hồi mọi phiên",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "currentPassword",
+                  "newPassword"
+                ],
+                "properties": {
+                  "currentPassword": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128
+                  },
+                  "newPassword": {
+                    "type": "string",
+                    "minLength": 8,
+                    "description": "Tối đa 72 byte khi mã hóa UTF-8."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "$ref": "#/components/responses/ClearSession"
+          },
+          "400": {
+            "description": "Body không hợp lệ hoặc mật khẩu hiện tại sai."
+          },
+          "401": {
+            "description": "JWT không hợp lệ hoặc tài khoản không còn hoạt động."
+          },
+          "403": {
+            "description": "Origin không được phép."
+          }
+        }
+      }
+    },
+    "/api/admin/users/{userId}/lock": {
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Khóa tài khoản và thu hồi mọi phiên",
+        "description": "Chỉ admin được phép. Gọi lại với tài khoản đã khóa giữ nguyên thời điểm khóa.",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Tài khoản đã bị khóa và refresh token của tài khoản đã bị thu hồi."
+          },
+          "400": {
+            "description": "ID tài khoản không hợp lệ."
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ."
+          },
+          "403": {
+            "description": "Origin không được phép hoặc người gọi không phải admin."
+          },
+          "404": {
+            "description": "Không tìm thấy tài khoản đích."
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
+    "parameters": {
+      "Origin": {
+        "name": "Origin",
+        "in": "header",
+        "required": true,
+        "schema": {
+          "type": "string"
+        },
+        "description": "Phải thuộc danh sách CORS_ORIGINS của API."
+      }
+    },
+    "responses": {
+      "ClearSession": {
+        "description": "Đã thu hồi refresh token của mọi phiên và yêu cầu trình duyệt xóa cookie.",
+        "headers": {
+          "Set-Cookie": {
+            "description": "Xóa cookie refresh_token.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  }
+}

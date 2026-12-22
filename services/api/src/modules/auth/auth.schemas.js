@@ -52,3 +52,17 @@ export function toSafeUser(user) {
     updatedAt: user.updated_at,
   };
 }
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại').max(128),
+  newPassword: z.string()
+    .min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự')
+    .refine(
+      (value) => Buffer.byteLength(value, 'utf8') <= 72,
+      'Mật khẩu mới tối đa 72 byte UTF-8',
+    ),
+});
+
+export const lockUserParamsSchema = z.object({
+  userId: z.uuid(),
+});

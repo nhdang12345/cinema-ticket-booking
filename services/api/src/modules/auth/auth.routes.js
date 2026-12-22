@@ -1,10 +1,10 @@
 import { Router } from 'express';
-import { createAuthenticate } from '../../middlewares/auth.js';
+import { authorize, createAuthenticate } from '../../middlewares/auth.js';
 import { noStore, requireAllowedOrigin } from '../../middlewares/security.js';
 import { validate } from '../../middlewares/validate.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthRepository } from './auth.repository.js';
-import { loginSchema, registerSchema } from './auth.schemas.js';
+import { changePasswordSchema, lockUserParamsSchema, loginSchema, registerSchema } from './auth.schemas.js';
 import { createAuthService } from './auth.service.js';
 
 /**
@@ -33,6 +33,35 @@ export function createAuthRouter({ db, config, loginLimiter }) {
   router.post('/refresh', checkOrigin, controller.refresh);
   router.post('/logout', checkOrigin, controller.logout);
   router.get('/me', authenticate, controller.me);
+
+  router.post('/logout-all', checkOrigin, authenticate, controller.logoutAll);
+
+  router.post(
+    '/change-password',
+    checkOrigin,
+    authenticate,
+    validate({ body: changePasswordSchema }),
+    controller.changePassword,
+  );
+
+  return router;
+}
+
+export function createAuthAdminRouter({ db, config }) {
+  const router = Router();
+  const repo = createAuthRepository(db);
+  const service = createAuthService({ db, repo, config });
+  const controller = createAuthController(service, config);
+  const checkOrigin = requireAllowedOrigin(config.CORS_ORIGINS);
+
+  router.patch(
+    '/users/:userId/lock',
+    noStore,
+    checkOrigin,
+    authorize('admin'),
+    validate({ params: lockUserParamsSchema }),
+    controller.lockUser,
+  );
 
   return router;
 }

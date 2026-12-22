@@ -49,30 +49,40 @@ export function createAuthService({ db, repo, config }) {
         throw new AppError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng');
       }
 
-      if (user.locked_at) {
-        throw new AppError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khóa');
-      }
+      const { lockedUser, rawRefreshToken } = await db.transaction(async (trx) => {
+        const lockedUser = await repo.findUserByIdForUpdate(user.id, trx);
 
-      if (config.REQUIRE_EMAIL_VERIFICATION && !user.email_verified_at) {
-        throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Tài khoản chưa xác thực email');
-      }
+        if (!lockedUser || lockedUser.password_hash !== hashToCompare) {
+          throw new AppError(401, 'INVALID_CREDENTIALS', 'Email hoặc mật khẩu không đúng');
+        }
 
-      const rawRefreshToken = generateRefreshToken();
-      const tokenHash = hashRefreshToken(rawRefreshToken);
-      const familyId = randomUUID();
+        if (lockedUser.locked_at) {
+          throw new AppError(403, 'ACCOUNT_LOCKED', 'Tài khoản đã bị khóa');
+        }
 
-      await repo.insertRefreshToken({
-        userId: user.id,
-        familyId,
-        tokenHash,
-        expiresAt: getRefreshExpiresAt(),
+        if (config.REQUIRE_EMAIL_VERIFICATION && !lockedUser.email_verified_at) {
+          throw new AppError(403, 'EMAIL_NOT_VERIFIED', 'Tài khoản chưa xác thực email');
+        }
+
+        const rawRefreshToken = generateRefreshToken();
+        const tokenHash = hashRefreshToken(rawRefreshToken);
+        const familyId = randomUUID();
+
+        await repo.insertRefreshToken({
+          userId: lockedUser.id,
+          familyId,
+          tokenHash,
+          expiresAt: getRefreshExpiresAt(),
+        }, trx);
+
+        return { lockedUser, rawRefreshToken };
       });
 
-      const accessToken = await signAccessToken(user, config);
+      const accessToken = await signAccessToken(lockedUser, config);
       return {
         accessToken,
         rawRefreshToken,
-        user: toSafeUser(user),
+        user: toSafeUser(lockedUser),
       };
     },
 
@@ -95,7 +105,12 @@ export function createAuthService({ db, repo, config }) {
           return { status: 'INVALID' };
         }
 
-        // Khóa nhóm trước khi khóa dòng token để xoay vòng và thu hồi chạy lần lượt.
+        // Khóa user trước khóa nhóm để phối hợp với thao tác thu hồi mọi phiên.
+        const user = await repo.findUserByIdForUpdate(preview.user_id, trx);
+        if (!user) {
+          return { status: 'USER_INVALID' };
+        }
+
         await repo.lockRefreshTokenFamily(preview.family_id, trx);
         const tokenRow = await repo.findRefreshTokenByHashForUpdate(tokenHash, trx);
         if (!tokenRow) {
@@ -112,8 +127,7 @@ export function createAuthService({ db, repo, config }) {
           return { status: 'EXPIRED' };
         }
 
-        const user = await repo.findUserById(tokenRow.user_id, trx);
-        if (!user || user.locked_at) {
+        if (user.locked_at) {
           await repo.revokeTokenFamily(tokenRow.family_id, now, trx);
           return { status: 'USER_INVALID' };
         }
@@ -176,6 +190,51 @@ export function createAuthService({ db, repo, config }) {
         throw new AppError(401, 'UNAUTHORIZED', 'Tài khoản không hợp lệ hoặc đã bị khóa');
       }
       return { user: toSafeUser(user) };
+    },
+
+    async logoutAll(userId) {
+      await db.transaction(async (trx) => {
+        const user = await repo.findUserByIdForUpdate(userId, trx);
+
+        if (!user) {
+          throw new AppError(401, 'UNAUTHORIZED', 'Phiên đăng nhập không hợp lệ');
+        }
+
+        await repo.revokeUserRefreshTokens(user.id, trx);
+      });
+    },
+
+    async changePassword(userId, { currentPassword, newPassword }) {
+      await db.transaction(async (trx) => {
+        const user = await repo.findUserByIdForUpdate(userId, trx);
+
+        if (!user || user.locked_at) {
+          throw new AppError(401, 'UNAUTHORIZED', 'Phiên đăng nhập không hợp lệ');
+        }
+
+        const passwordOk = await bcrypt.compare(currentPassword, user.password_hash);
+
+        if (!passwordOk) {
+          throw new AppError(400, 'INVALID_CURRENT_PASSWORD', 'Mật khẩu hiện tại không đúng');
+        }
+
+        const passwordHash = await bcrypt.hash(newPassword, config.BCRYPT_COST);
+        await repo.updatePasswordHash(user.id, passwordHash, trx);
+        await repo.revokeUserRefreshTokens(user.id, trx);
+      });
+    },
+
+    async lockUser(userId) {
+      await db.transaction(async (trx) => {
+        const user = await repo.findUserByIdForUpdate(userId, trx);
+
+        if (!user) {
+          throw new AppError(404, 'USER_NOT_FOUND', 'Không tìm thấy tài khoản');
+        }
+
+        await repo.markUserLocked(user.id, trx);
+        await repo.revokeUserRefreshTokens(user.id, trx);
+      });
     },
   };
 }

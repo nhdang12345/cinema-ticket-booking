@@ -71,5 +71,34 @@ export function createAuthController(service, config) {
         return next(err);
       }
     },
+
+    async logoutAll(req, res, next) {
+      try {
+        await service.logoutAll(req.auth.userId);
+        res.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+        return res.status(204).send();
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async changePassword(req, res, next) {
+      try {
+        await service.changePassword(req.auth.userId, req.valid.body);
+        res.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+        return res.status(204).send();
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async lockUser(req, res, next) {
+      try {
+        await service.lockUser(req.valid.params.userId);
+        return res.status(204).send();
+      } catch (err) {
+        return next(err);
+      }
+    },
   };
 }

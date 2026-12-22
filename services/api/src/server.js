@@ -3,7 +3,7 @@ import { createApp, logger } from './app.js';
 import { createDb } from './db.js';
 import { createAuthenticate } from './middlewares/auth.js';
 import { createRateLimiters } from './middlewares/security.js';
-import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createAuthAdminRouter, createAuthRouter } from './modules/auth/auth.routes.js';
 import { createCinemaRouter } from './modules/cinemas/router.js';
 import { createCatalogRouter } from './modules/catalog/router.js';
 import { createShowtimeRouter } from './modules/showtimes/router.js';
@@ -21,6 +21,7 @@ const app = createApp({
   routes: [
     ['/api/auth', createAuthRouter({ db, config, loginLimiter })],
     ['/api/admin', createAuthenticate(config)],
+    ['/api/admin', createAuthAdminRouter({ db, config })],
     ['/api', createCinemaRouter({ db })],
     ['/api', createCatalogRouter({ db })],
     ['/api', createShowtimeRouter({ db })],
