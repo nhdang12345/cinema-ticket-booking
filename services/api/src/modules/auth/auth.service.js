@@ -5,7 +5,6 @@ import { toSafeUser } from './auth.schemas.js';
 import {
   generateRefreshToken,
   generateVerificationToken,
-  hashRefreshToken,
   hashToken,
   signAccessToken,
 } from './auth.tokens.js';
@@ -185,7 +184,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
       }
 
       const rawRefreshToken = generateRefreshToken();
-      const tokenHash = hashRefreshToken(rawRefreshToken);
+      const tokenHash = hashToken(rawRefreshToken);
       const familyId = randomUUID();
 
       await repo.insertRefreshToken({
@@ -214,7 +213,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
         throw new AppError(401, 'UNAUTHORIZED', 'Thiếu refresh token');
       }
 
-      const tokenHash = hashRefreshToken(rawRefreshToken);
+      const tokenHash = hashToken(rawRefreshToken);
 
       const outcome = await db.transaction(async (trx) => {
         const preview = await repo.findRefreshTokenByHash(tokenHash, trx);
@@ -246,7 +245,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
         }
 
         const nextRawRefreshToken = generateRefreshToken();
-        const nextTokenHash = hashRefreshToken(nextRawRefreshToken);
+        const nextTokenHash = hashToken(nextRawRefreshToken);
         const inserted = await repo.insertRefreshToken(
           {
             userId: user.id,
@@ -284,7 +283,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
       if (!rawRefreshToken || typeof rawRefreshToken !== 'string') {
         return;
       }
-      const tokenHash = hashRefreshToken(rawRefreshToken);
+      const tokenHash = hashToken(rawRefreshToken);
       await db.transaction(async (trx) => {
         const tokenRow = await repo.findRefreshTokenByHash(tokenHash, trx);
         if (!tokenRow) return;

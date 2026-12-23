@@ -68,16 +68,28 @@ const envSchema = z
     AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
     AUTH_LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
     EMAIL_VERIFICATION_TTL_HOURS: z.coerce.number().int().positive().default(24),
-    NOTIFICATION_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:4002'),
+    NOTIFICATION_SERVICE_URL: z.url({ protocol: /^https?$/ }).optional(),
     NOTIFICATION_API_KEY: z.preprocess(
       (value) => value === '' ? undefined : value,
       z.string().min(32).optional(),
     ),
-    WEB_BASE_URL: z.string().url().default('http://localhost:5173'),
+    WEB_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
     AUTH_RESEND_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
     AUTH_RESEND_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
   })
   .superRefine((data, ctx) => {
+    if (data.NODE_ENV === 'production') {
+      for (const name of ['WEB_BASE_URL', 'NOTIFICATION_SERVICE_URL']) {
+        if (!data[name]) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [name],
+            message: 'Bắt buộc khai báo trong production',
+          });
+        }
+      }
+    }
+
     if (!data.DATABASE_URL && (!data.POSTGRES_USER || !data.POSTGRES_PASSWORD)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -122,6 +134,8 @@ export function parseEnv(rawEnv = process.env) {
     API_PORT: port,
     DATABASE_URL: databaseUrl,
     COOKIE_SECURE: cookieSecure,
+    NOTIFICATION_SERVICE_URL: data.NOTIFICATION_SERVICE_URL ?? 'http://localhost:4002',
+    WEB_BASE_URL: data.WEB_BASE_URL ?? 'http://localhost:5173',
   };
 }
 

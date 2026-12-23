@@ -90,11 +90,36 @@ describe('config/env', () => {
     expect(cfg.CORS_ORIGINS).toEqual(['http://localhost:5173', 'https://cinema.example.com']);
   });
 
+  const productionUrls = {
+    WEB_BASE_URL: 'https://cinema.example.com',
+    NOTIFICATION_SERVICE_URL: 'https://notification.example.com',
+  };
+
+  it.each(['WEB_BASE_URL', 'NOTIFICATION_SERVICE_URL'])(
+    'yêu cầu khai báo %s trong production',
+    (name) => {
+      expect(() => parseEnv({
+        ...baseEnv,
+        ...productionUrls,
+        NODE_ENV: 'production',
+        [name]: undefined,
+      })).toThrow(new RegExp(name));
+    },
+  );
+
+  it('dùng URL localhost mặc định trong development và test', () => {
+    for (const NODE_ENV of ['development', 'test']) {
+      const cfg = parseEnv({ ...baseEnv, NODE_ENV });
+      expect(cfg.WEB_BASE_URL).toBe('http://localhost:5173');
+      expect(cfg.NOTIFICATION_SERVICE_URL).toBe('http://localhost:4002');
+    }
+  });
+
   it('xử lý COOKIE_SECURE="false" là false và mặc định true ở production', () => {
     const devCfg = parseEnv({ ...baseEnv, COOKIE_SECURE: 'false' });
     expect(devCfg.COOKIE_SECURE).toBe(false);
 
-    const prodCfg = parseEnv({ ...baseEnv, NODE_ENV: 'production' });
+    const prodCfg = parseEnv({ ...baseEnv, ...productionUrls, NODE_ENV: 'production' });
     expect(prodCfg.COOKIE_SECURE).toBe(true);
   });
 });
