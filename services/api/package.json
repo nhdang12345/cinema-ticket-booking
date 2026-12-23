@@ -16,6 +16,7 @@
     "migrate:rollback": "knex migrate:rollback",
     "seed": "knex seed:run",
     "seed:reset": "node scripts/reset-catalog.js",
+    "openapi:generate": "node scripts/generate-openapi.js",
     "openapi:generate:b3": "node scripts/generate-cinemas-openapi.js",
     "openapi:check:b3": "node scripts/generate-cinemas-openapi.js --check",
     "openapi:generate:b4": "node scripts/generate-catalog-openapi.js",
@@ -36,6 +37,7 @@
     "pg": "^8.16.0",
     "pino": "^9.7.0",
     "pino-http": "^10.5.0",
+    "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
