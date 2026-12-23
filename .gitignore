@@ -10,6 +10,7 @@ coverage/
 .idea/
 playwright-report/
 test-results/
+/services/api/openapi.generated.json
 
 .vercel
 .env*
