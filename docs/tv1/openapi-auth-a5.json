@@ -145,7 +145,7 @@
           "Admin"
         ],
         "summary": "Khóa tài khoản và thu hồi mọi phiên",
-        "description": "Chỉ admin được phép. Gọi lại với tài khoản đã khóa giữ nguyên thời điểm khóa.",
+        "description": "Chỉ admin được phép khóa tài khoản có role khác admin. Gọi lại với tài khoản đã khóa giữ nguyên thời điểm khóa.",
         "parameters": [
           {
             "$ref": "#/components/parameters/Origin"
@@ -171,7 +171,7 @@
             "description": "JWT thiếu hoặc không hợp lệ."
           },
           "403": {
-            "description": "Origin không được phép, người gọi không phải admin hoặc admin tự khóa tài khoản."
+            "description": "Origin không được phép hoặc người gọi không phải admin. Admin tự khóa nhận CANNOT_LOCK_SELF. Admin khóa một admin khác nhận CANNOT_LOCK_ADMIN."
           },
           "404": {
             "description": "Không tìm thấy tài khoản đích."

@@ -236,6 +236,10 @@ export function createAuthService({ db, repo, config }) {
           throw new AppError(404, 'USER_NOT_FOUND', 'Không tìm thấy tài khoản');
         }
 
+        if (user.role === 'admin') {
+          throw new AppError(403, 'CANNOT_LOCK_ADMIN', 'Không thể khóa tài khoản quản trị viên');
+        }
+
         await repo.markUserLocked(user.id, trx);
         await repo.revokeUserRefreshTokens(user.id, trx);
       });

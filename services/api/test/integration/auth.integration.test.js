@@ -329,7 +329,7 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     expect(newLogin.status).toBe(200);
   });
 
-  it('A5: khóa tài khoản chỉ cho admin, chặn đăng nhập và thu hồi mọi phiên', async () => {
+  it('A5: admin chỉ khóa được tài khoản ngoài role admin và thu hồi mọi phiên của tài khoản đó', async () => {
     const { userId, credentials, sessions } = await createUserSessions('locked@cinema.local', 'Locked User');
     const adminCredentials = { email: 'admin@cinema.local', password: 'Password@123' };
     const registered = await request(app).post('/api/auth/register').send({ ...adminCredentials, fullName: 'Admin User' });
@@ -353,6 +353,16 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     expect(selfLock.body.error.code).toBe('CANNOT_LOCK_SELF');
     expect((await db('users').where({ id: adminId }).first()).locked_at).toBeNull();
     expect(await db('refresh_tokens').where({ user_id: adminId }).whereNull('revoked_at')).toHaveLength(1);
+
+    const otherAdmin = await createUserSessions('other-admin@cinema.local', 'Other Admin');
+    await db('users').where({ id: otherAdmin.userId }).update({ role: 'admin' });
+    const deniedAdminLock = await lockUser(otherAdmin.userId, adminBearer);
+    expect(deniedAdminLock.status).toBe(403);
+    expect(deniedAdminLock.body.error.code).toBe('CANNOT_LOCK_ADMIN');
+    expect((await db('users').where({ id: otherAdmin.userId }).first()).locked_at).toBeNull();
+    const otherAdminTokens = await db('refresh_tokens').where({ user_id: otherAdmin.userId });
+    expect(otherAdminTokens).toHaveLength(otherAdmin.sessions.length);
+    expect(otherAdminTokens.every(({ revoked_at }) => revoked_at === null)).toBe(true);
 
     expect((await lockUser('invalid-id', adminBearer)).status).toBe(400);
     expect((await lockUser(randomUUID(), adminBearer)).status).toBe(404);
