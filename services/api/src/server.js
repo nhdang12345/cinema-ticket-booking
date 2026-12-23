@@ -1,5 +1,6 @@
 import { loadEnv } from './config/env.js';
 import { createApp, logger } from './app.js';
+import { API_BASE_PATH } from './api-path.js';
 import { createDb } from './db.js';
 import { createAuthenticate } from './middlewares/auth.js';
 import { createRateLimiters } from './middlewares/security.js';
@@ -9,6 +10,7 @@ import { createCatalogRouter } from './modules/catalog/router.js';
 import { createShowtimeRouter } from './modules/showtimes/router.js';
 import { createShowtimeService } from './modules/showtimes/service.js';
 import { startShowtimeJob } from './modules/showtimes/job.js';
+import { createOpenApiRouter } from './openapi-router.js';
 
 const config = loadEnv();
 const db = createDb(config.NODE_ENV, config.DATABASE_URL);
@@ -19,11 +21,12 @@ const app = createApp({
   readinessCheck: () => db.raw('select 1'),
   config,
   routes: [
-    ['/api/auth', createAuthRouter({ db, config, loginLimiter, resendLimiter, logger })],
-    ['/api/admin', createAuthenticate(config)],
-    ['/api', createCinemaRouter({ db })],
-    ['/api', createCatalogRouter({ db })],
-    ['/api', createShowtimeRouter({ db })],
+    [`${API_BASE_PATH}/auth`, createAuthRouter({ db, config, loginLimiter, resendLimiter, logger })],
+    [`${API_BASE_PATH}/admin`, createAuthenticate(config)],
+    [API_BASE_PATH, createOpenApiRouter()],
+    [API_BASE_PATH, createCinemaRouter({ db })],
+    [API_BASE_PATH, createCatalogRouter({ db })],
+    [API_BASE_PATH, createShowtimeRouter({ db })],
   ],
 });
 

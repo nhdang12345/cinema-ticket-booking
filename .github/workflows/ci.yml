@@ -66,6 +66,12 @@ jobs:
       - name: Kiểm tra OpenAPI B4 khớp schema
         run: npm run openapi:check:b4 -w services/api
 
+      - name: Kiểm tra OpenAPI B5 khớp schema
+        run: npm run openapi:check:b5 -w services/api
+
+      - name: Lint OpenAPI 3.1
+        run: npm run openapi:lint
+
       - name: Build frontend
         run: npm run build -w apps/web
 

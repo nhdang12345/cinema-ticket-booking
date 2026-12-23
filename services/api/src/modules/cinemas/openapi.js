@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { API_BASE_PATH } from '../../api-path.js';
 import * as s from './schemas.js';
 
 // Fragment độc lập để TV3 ghép vào generator OpenAPI chung ở D1.
@@ -108,7 +109,7 @@ export function buildCinemaOpenApi() {
         + 'Admin routes cần middleware TV1 gắn req.auth đã xác minh; hiện server từ chối nếu thiếu auth. '
         + 'Xem docs/tv2/api.md cho đầy đủ mã lỗi và quy tắc nghiệp vụ.',
     },
-    servers: [{ url: '/' }],
+    servers: [{ url: API_BASE_PATH }],
     tags: [{ name: 'Cinemas', description: 'Rạp, phòng chiếu và sơ đồ ghế tĩnh' }],
     paths,
     components: {

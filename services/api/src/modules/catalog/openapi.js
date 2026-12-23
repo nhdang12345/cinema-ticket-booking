@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { API_BASE_PATH } from '../../api-path.js';
 import * as s from './schemas.js';
 import { scheduleFilterDescription } from '../showtimes/filters.js';
 
@@ -90,7 +91,7 @@ export function buildCatalogOpenApi() {
         + 'Sửa/xóa giá catalog không thay snapshot showtime_prices. '
         + 'Xem docs/tv2/api.md cho ràng buộc lịch phim và hợp đồng helper booking.',
     },
-    servers: [{ url: '/' }],
+    servers: [{ url: API_BASE_PATH }],
     tags: [{ name: 'Catalog', description: 'Phim, thể loại, bảng giá và combo' }],
     paths,
     components: {
