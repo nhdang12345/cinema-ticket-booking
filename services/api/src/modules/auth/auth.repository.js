@@ -26,10 +26,6 @@ export function createAuthRepository(db) {
       return user;
     },
 
-    async findUserByIdForUpdate(userId, trx) {
-      return trx('users').where({ id: userId }).forUpdate().first();
-    },
-
     async findRefreshTokenByHash(tokenHash, trx = db) {
       return trx('refresh_tokens').where({ token_hash: tokenHash }).first();
     },
@@ -68,6 +64,10 @@ export function createAuthRepository(db) {
         .where({ family_id: familyId })
         .whereNull('revoked_at')
         .update({ revoked_at: revokedAt });
+    },
+
+    async findUserByIdForUpdate(id, trx) {
+      return trx('users').where({ id }).forUpdate().first();
     },
 
     async revokeUserRefreshTokens(userId, trx) {

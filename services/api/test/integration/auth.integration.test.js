@@ -6,7 +6,7 @@ import { createApp } from '../../src/app.js';
 import { parseEnv } from '../../src/config/env.js';
 import { createAuthenticate } from '../../src/middlewares/auth.js';
 import { createRateLimiters } from '../../src/middlewares/security.js';
-import { createAuthAdminRouter, createAuthRouter } from '../../src/modules/auth/auth.routes.js';
+import { createAuthRouters } from '../../src/modules/auth/auth.routes.js';
 
 const testDbUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL_TEST;
 const ALLOWED_ORIGIN = 'http://localhost:5173';
@@ -55,13 +55,14 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     await db('users').del();
 
     const { loginLimiter } = createRateLimiters(config);
+    const { authRouter, adminRouter } = createAuthRouters({ db, config, loginLimiter });
     app = createApp({
       serviceName: 'api',
       config,
       routes: [
-        ['/api/auth', createAuthRouter({ db, config, loginLimiter })],
+        ['/api/auth', authRouter],
         ['/api/admin', createAuthenticate(config)],
-        ['/api/admin', createAuthAdminRouter({ db, config })],
+        ['/api/admin', adminRouter],
       ],
     });
   });
@@ -346,6 +347,13 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     expect((await db('users').where({ id: userId }).first()).locked_at).toBeNull();
 
     const adminBearer = `Bearer ${adminLogin.body.accessToken}`;
+    const adminId = registered.body.user.id;
+    const selfLock = await lockUser(adminId.toUpperCase(), adminBearer);
+    expect(selfLock.status).toBe(403);
+    expect(selfLock.body.error.code).toBe('CANNOT_LOCK_SELF');
+    expect((await db('users').where({ id: adminId }).first()).locked_at).toBeNull();
+    expect(await db('refresh_tokens').where({ user_id: adminId }).whereNull('revoked_at')).toHaveLength(1);
+
     expect((await lockUser('invalid-id', adminBearer)).status).toBe(400);
     expect((await lockUser(randomUUID(), adminBearer)).status).toBe(404);
     expect((await lockUser(userId, adminBearer)).status).toBe(204);

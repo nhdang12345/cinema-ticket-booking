@@ -8,10 +8,10 @@ import { changePasswordSchema, lockUserParamsSchema, loginSchema, registerSchema
 import { createAuthService } from './auth.service.js';
 
 /**
- * Tạo router /api/auth.
+ * Tạo router /api/auth và /api/admin dùng chung Auth service.
  * @param {{ db: import('knex').Knex, config: any, loginLimiter?: import('express').RequestHandler }} deps
  */
-export function createAuthRouter({ db, config, loginLimiter }) {
+export function createAuthRouters({ db, config, loginLimiter }) {
   const router = Router();
   const repo = createAuthRepository(db);
   const service = createAuthService({ db, repo, config });
@@ -44,17 +44,8 @@ export function createAuthRouter({ db, config, loginLimiter }) {
     controller.changePassword,
   );
 
-  return router;
-}
-
-export function createAuthAdminRouter({ db, config }) {
-  const router = Router();
-  const repo = createAuthRepository(db);
-  const service = createAuthService({ db, repo, config });
-  const controller = createAuthController(service, config);
-  const checkOrigin = requireAllowedOrigin(config.CORS_ORIGINS);
-
-  router.patch(
+  const adminRouter = Router();
+  adminRouter.patch(
     '/users/:userId/lock',
     noStore,
     checkOrigin,
@@ -63,5 +54,9 @@ export function createAuthAdminRouter({ db, config }) {
     controller.lockUser,
   );
 
-  return router;
+  return { authRouter: router, adminRouter };
+}
+
+export function createAuthRouter(options) {
+  return createAuthRouters(options).authRouter;
 }

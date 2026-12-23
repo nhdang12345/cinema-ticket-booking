@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { AppError } from '../../utils/errors.js';
 import { toSafeUser } from './auth.schemas.js';
-import { generateRefreshToken, hashRefreshToken, signAccessToken } from './auth.tokens.js';
+import { generateRefreshToken, hashToken, signAccessToken } from './auth.tokens.js';
 
 // Hash giả hợp lệ để chống timing attack khi email không tồn tại
 const DUMMY_BCRYPT_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8h7rY8wN0oY3bP7E9l6u1J6k9z8e5W';
@@ -65,7 +65,7 @@ export function createAuthService({ db, repo, config }) {
         }
 
         const rawRefreshToken = generateRefreshToken();
-        const tokenHash = hashRefreshToken(rawRefreshToken);
+        const tokenHash = hashToken(rawRefreshToken);
         const familyId = randomUUID();
 
         await repo.insertRefreshToken({
@@ -97,7 +97,7 @@ export function createAuthService({ db, repo, config }) {
         throw new AppError(401, 'UNAUTHORIZED', 'Thiếu refresh token');
       }
 
-      const tokenHash = hashRefreshToken(rawRefreshToken);
+      const tokenHash = hashToken(rawRefreshToken);
 
       const outcome = await db.transaction(async (trx) => {
         const preview = await repo.findRefreshTokenByHash(tokenHash, trx);
@@ -133,7 +133,7 @@ export function createAuthService({ db, repo, config }) {
         }
 
         const nextRawRefreshToken = generateRefreshToken();
-        const nextTokenHash = hashRefreshToken(nextRawRefreshToken);
+        const nextTokenHash = hashToken(nextRawRefreshToken);
         const inserted = await repo.insertRefreshToken(
           {
             userId: user.id,
@@ -171,7 +171,7 @@ export function createAuthService({ db, repo, config }) {
       if (!rawRefreshToken || typeof rawRefreshToken !== 'string') {
         return;
       }
-      const tokenHash = hashRefreshToken(rawRefreshToken);
+      const tokenHash = hashToken(rawRefreshToken);
       await db.transaction(async (trx) => {
         const tokenRow = await repo.findRefreshTokenByHash(tokenHash, trx);
         if (!tokenRow) return;
@@ -224,7 +224,11 @@ export function createAuthService({ db, repo, config }) {
       });
     },
 
-    async lockUser(userId) {
+    async lockUser(userId, actorUserId) {
+      if (userId.toLowerCase() === actorUserId.toLowerCase()) {
+        throw new AppError(403, 'CANNOT_LOCK_SELF', 'Không thể tự khóa tài khoản của mình');
+      }
+
       await db.transaction(async (trx) => {
         const user = await repo.findUserByIdForUpdate(userId, trx);
 

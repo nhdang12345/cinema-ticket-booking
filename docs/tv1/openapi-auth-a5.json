@@ -10,6 +10,60 @@
     }
   ],
   "paths": {
+    "/api/auth/register": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Đăng ký tài khoản khách hàng",
+        "security": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "email",
+                  "password",
+                  "fullName"
+                ],
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "format": "email",
+                    "maxLength": 255
+                  },
+                  "password": {
+                    "$ref": "#/components/schemas/NewPassword"
+                  },
+                  "fullName": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 150
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 20
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Tạo tài khoản thành công."
+          },
+          "400": {
+            "description": "Dữ liệu đăng ký không hợp lệ."
+          },
+          "409": {
+            "description": "Email đã được sử dụng."
+          }
+        }
+      }
+    },
     "/api/auth/logout-all": {
       "post": {
         "tags": [
@@ -62,9 +116,7 @@
                     "maxLength": 128
                   },
                   "newPassword": {
-                    "type": "string",
-                    "minLength": 8,
-                    "description": "Tối đa 72 byte khi mã hóa UTF-8."
+                    "$ref": "#/components/schemas/NewPassword"
                   }
                 }
               }
@@ -119,7 +171,7 @@
             "description": "JWT thiếu hoặc không hợp lệ."
           },
           "403": {
-            "description": "Origin không được phép hoặc người gọi không phải admin."
+            "description": "Origin không được phép, người gọi không phải admin hoặc admin tự khóa tài khoản."
           },
           "404": {
             "description": "Không tìm thấy tài khoản đích."
@@ -158,6 +210,13 @@
             }
           }
         }
+      }
+    },
+    "schemas": {
+      "NewPassword": {
+        "type": "string",
+        "minLength": 8,
+        "description": "Tối đa 72 byte khi mã hóa UTF-8."
       }
     }
   }

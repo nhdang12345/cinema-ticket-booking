@@ -94,7 +94,7 @@ export function createAuthController(service, config) {
 
     async lockUser(req, res, next) {
       try {
-        await service.lockUser(req.valid.params.userId);
+        await service.lockUser(req.valid.params.userId, req.auth.userId);
         return res.status(204).send();
       } catch (err) {
         return next(err);

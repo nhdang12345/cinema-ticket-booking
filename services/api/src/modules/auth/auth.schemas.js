@@ -1,5 +1,12 @@
 import { z } from 'zod';
 
+const newPasswordSchema = z.string()
+  .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
+  .refine(
+    (value) => Buffer.byteLength(value, 'utf8') <= 72,
+    'Mật khẩu tối đa 72 byte UTF-8',
+  );
+
 export const registerSchema = z.object({
   email: z
     .string({ required_error: 'Email là bắt buộc' })
@@ -7,10 +14,7 @@ export const registerSchema = z.object({
     .toLowerCase()
     .email('Email không hợp lệ')
     .max(255, 'Email tối đa 255 ký tự'),
-  password: z
-    .string({ required_error: 'Mật khẩu là bắt buộc' })
-    .min(8, 'Mật khẩu phải có ít nhất 8 ký tự')
-    .max(128, 'Mật khẩu tối đa 128 ký tự'),
+  password: newPasswordSchema,
   fullName: z
     .string({ required_error: 'Họ tên là bắt buộc' })
     .trim()
@@ -55,12 +59,7 @@ export function toSafeUser(user) {
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại').max(128),
-  newPassword: z.string()
-    .min(8, 'Mật khẩu mới phải có ít nhất 8 ký tự')
-    .refine(
-      (value) => Buffer.byteLength(value, 'utf8') <= 72,
-      'Mật khẩu mới tối đa 72 byte UTF-8',
-    ),
+  newPassword: newPasswordSchema,
 });
 
 export const lockUserParamsSchema = z.object({
