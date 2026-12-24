@@ -63,6 +63,24 @@ export function createAuthController(service, config) {
       }
     },
 
+    async verifyEmail(req, res, next) {
+      try {
+        const result = await service.verifyEmail(req.valid.body.token);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async resendVerification(req, res, next) {
+      try {
+        const result = await service.resendVerification(req.valid.body.email);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
     async me(req, res, next) {
       try {
         const result = await service.getMe(req.user.id);

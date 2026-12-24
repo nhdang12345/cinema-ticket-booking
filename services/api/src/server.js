@@ -14,8 +14,8 @@ import { createOpenApiRouter } from './openapi-router.js';
 
 const config = loadEnv();
 const db = createDb(config.NODE_ENV, config.DATABASE_URL);
-const { loginLimiter } = createRateLimiters(config);
-const { authRouter, adminRouter } = createAuthRouters({ db, config, loginLimiter });
+const { loginLimiter, resendLimiter } = createRateLimiters(config);
+const { authRouter, adminRouter } = createAuthRouters({ db, config, loginLimiter, resendLimiter, logger });
 
 const app = createApp({
   serviceName: 'api',

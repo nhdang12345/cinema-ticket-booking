@@ -3,18 +3,34 @@ import { authorize, createAuthenticate } from '../../middlewares/auth.js';
 import { noStore, requireAllowedOrigin } from '../../middlewares/security.js';
 import { validate } from '../../middlewares/validate.js';
 import { createAuthController } from './auth.controller.js';
+import { createAuthMailer } from './auth.mailer.js';
 import { createAuthRepository } from './auth.repository.js';
-import { changePasswordSchema, lockUserParamsSchema, loginSchema, registerSchema } from './auth.schemas.js';
+import {
+  changePasswordSchema,
+  lockUserParamsSchema,
+  loginSchema,
+  registerSchema,
+  resendVerificationSchema,
+  verifyEmailSchema,
+} from './auth.schemas.js';
 import { createAuthService } from './auth.service.js';
 
 /**
  * Tạo router /api/auth và /api/admin dùng chung Auth service.
- * @param {{ db: import('knex').Knex, config: any, loginLimiter?: import('express').RequestHandler }} deps
+ * @param {{
+ *   db: import('knex').Knex,
+ *   config: any,
+ *   loginLimiter?: import('express').RequestHandler,
+ *   resendLimiter?: import('express').RequestHandler,
+ *   mailer?: ReturnType<typeof createAuthMailer>,
+ *   logger?: any,
+ * }} deps
  */
-export function createAuthRouters({ db, config, loginLimiter }) {
+export function createAuthRouters({ db, config, loginLimiter, resendLimiter, mailer, logger }) {
   const router = Router();
   const repo = createAuthRepository(db);
-  const service = createAuthService({ db, repo, config });
+  const authMailer = mailer ?? createAuthMailer({ config, logger });
+  const service = createAuthService({ db, repo, config, mailer: authMailer, logger });
   const controller = createAuthController(service, config);
 
   const authenticate = createAuthenticate(config);
@@ -23,6 +39,18 @@ export function createAuthRouters({ db, config, loginLimiter }) {
   router.use(noStore);
 
   router.post('/register', validate({ body: registerSchema }), controller.register);
+  router.post('/verify-email', validate({ body: verifyEmailSchema }), controller.verifyEmail);
+
+  if (resendLimiter) {
+    router.post(
+      '/resend-verification',
+      resendLimiter,
+      validate({ body: resendVerificationSchema }),
+      controller.resendVerification,
+    );
+  } else {
+    router.post('/resend-verification', validate({ body: resendVerificationSchema }), controller.resendVerification);
+  }
 
   if (loginLimiter) {
     router.post('/login', loginLimiter, validate({ body: loginSchema }), controller.login);

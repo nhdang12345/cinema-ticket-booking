@@ -69,3 +69,10 @@ Import từ `services/api/src/middlewares/auth.js`:
 - Khi deploy HTTPS (production):
   - `COOKIE_SECURE=true` (mặc định tự bật khi `NODE_ENV=production`).
   - Nếu SPA và API khác domain (cross-site), cân nhắc proxy `/api/*` qua cùng domain ở Vercel/Nginx để giữ `SameSite=Strict` hoạt động ổn định.
+
+## 5. Gửi email xác thực qua Notification D2
+
+- API gọi `POST /api/internal/notifications/email` với JSON `{ template: 'verify_email', recipient, data: { fullName, verificationUrl } }`.
+- Hai service dùng cùng `NOTIFICATION_API_KEY`. API gửi khóa trong header `X-Service-Api-Key` và gửi `Idempotency-Key: verify-email:<verificationId>`, trong đó `verificationId` là ID của bản ghi xác thực.
+- API đăng ký trả `emailSent: true` khi D2 trả `202` với `data.status` là `queued` hoặc `sent`. Khi D2 tiếp nhận vào hàng đợi, worker xử lý việc chuyển thư sang SMTP.
+- Production cần khai báo `WEB_BASE_URL` là origin của frontend và `NOTIFICATION_SERVICE_URL` là origin của Notification Service.

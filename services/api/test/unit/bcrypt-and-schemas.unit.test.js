@@ -4,7 +4,9 @@ import {
   changePasswordSchema,
   loginSchema,
   registerSchema,
+  resendVerificationSchema,
   toSafeUser,
+  verifyEmailSchema,
 } from '../../src/modules/auth/auth.schemas.js';
 
 describe('bcrypt & auth.schemas', () => {
@@ -115,5 +117,12 @@ describe('bcrypt & auth.schemas', () => {
       createdAt: '2026-01-01T00:00:00Z',
       updatedAt: '2026-01-01T00:00:00Z',
     });
+  });
+
+  it('verifyEmailSchema và resendVerificationSchema kiểm chứng đúng định dạng', () => {
+    expect(verifyEmailSchema.parse({ token: '  abc_123  ' }).token).toBe('abc_123');
+    expect(verifyEmailSchema.safeParse({ token: '   ' }).success).toBe(false);
+    expect(resendVerificationSchema.parse({ email: '  User@Mail.COM ' }).email).toBe('user@mail.com');
+    expect(resendVerificationSchema.safeParse({ email: 'invalid-email' }).success).toBe(false);
   });
 });

@@ -13,7 +13,7 @@ export const registerSchema = z.object({
     .trim()
     .toLowerCase()
     .email('Email không hợp lệ')
-    .max(255, 'Email tối đa 255 ký tự'),
+    .max(254, 'Email tối đa 254 ký tự'),
   password: newPasswordSchema,
   fullName: z
     .string({ required_error: 'Họ tên là bắt buộc' })
@@ -56,6 +56,18 @@ export function toSafeUser(user) {
     updatedAt: user.updated_at,
   };
 }
+
+export const verifyEmailSchema = z.object({
+  token: z.string({ required_error: 'Token xác thực là bắt buộc' }).trim().min(1, 'Token không hợp lệ'),
+});
+
+export const resendVerificationSchema = z.object({
+  email: z
+    .string({ required_error: 'Email là bắt buộc' })
+    .trim()
+    .toLowerCase()
+    .email('Email không hợp lệ'),
+});
 
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại').max(128),

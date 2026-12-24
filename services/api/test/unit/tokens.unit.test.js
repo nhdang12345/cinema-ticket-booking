@@ -2,6 +2,7 @@ import { jwtVerify, SignJWT } from 'jose';
 import { describe, expect, it, vi } from 'vitest';
 import {
   generateRefreshToken,
+  generateVerificationToken,
   hashToken,
   signAccessToken,
 } from '../../src/modules/auth/auth.tokens.js';
@@ -173,5 +174,14 @@ describe('auth.tokens (JWT & Refresh Token)', () => {
     expect(h1).toMatch(/^[a-f0-9]{64}$/);
     expect(h1).toBe(h2);
     expect(h1).not.toBe(raw);
+  });
+
+  it('generateVerificationToken tạo chuỗi base64url 32 byte và hashToken băm SHA-256 nhất quán', () => {
+    const t1 = generateVerificationToken();
+    const t2 = generateVerificationToken();
+    expect(t1).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(t1).not.toBe(t2);
+    expect(hashToken(t1)).toMatch(/^[a-f0-9]{64}$/);
+    expect(hashToken(t1)).toBe(hashToken(t1));
   });
 });
