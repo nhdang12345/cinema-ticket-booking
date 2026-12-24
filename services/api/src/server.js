@@ -14,14 +14,14 @@ import { createOpenApiRouter } from './openapi-router.js';
 
 const config = loadEnv();
 const db = createDb(config.NODE_ENV, config.DATABASE_URL);
-const { loginLimiter } = createRateLimiters(config);
+const { loginLimiter, resendLimiter } = createRateLimiters(config);
 
 const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
   config,
   routes: [
-    [`${API_BASE_PATH}/auth`, createAuthRouter({ db, config, loginLimiter })],
+    [`${API_BASE_PATH}/auth`, createAuthRouter({ db, config, loginLimiter, resendLimiter, logger })],
     [`${API_BASE_PATH}/admin`, createAuthenticate(config)],
     [API_BASE_PATH, createOpenApiRouter()],
     [API_BASE_PATH, createCinemaRouter({ db })],
