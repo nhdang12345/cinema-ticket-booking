@@ -136,5 +136,31 @@ export function createAuthRepository(db) {
           updated_at: trx.fn.now(),
         });
     },
+
+    async revokeUserRefreshTokens(userId, trx) {
+      return trx('refresh_tokens')
+        .where({ user_id: userId })
+        .whereNull('revoked_at')
+        .update({ revoked_at: trx.fn.now() });
+    },
+
+    async updatePasswordHash(userId, passwordHash, trx) {
+      return trx('users')
+        .where({ id: userId })
+        .update({
+          password_hash: passwordHash,
+          updated_at: trx.fn.now(),
+        });
+    },
+
+    async markUserLocked(userId, trx) {
+      return trx('users')
+        .where({ id: userId })
+        .whereNull('locked_at')
+        .update({
+          locked_at: trx.fn.now(),
+          updated_at: trx.fn.now(),
+        });
+    },
   };
 }

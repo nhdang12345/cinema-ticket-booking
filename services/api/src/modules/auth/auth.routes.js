@@ -1,11 +1,13 @@
 import { Router } from 'express';
-import { createAuthenticate } from '../../middlewares/auth.js';
+import { authorize, createAuthenticate } from '../../middlewares/auth.js';
 import { noStore, requireAllowedOrigin } from '../../middlewares/security.js';
 import { validate } from '../../middlewares/validate.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthMailer } from './auth.mailer.js';
 import { createAuthRepository } from './auth.repository.js';
 import {
+  changePasswordSchema,
+  lockUserParamsSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
@@ -14,7 +16,7 @@ import {
 import { createAuthService } from './auth.service.js';
 
 /**
- * Tạo router /api/auth.
+ * Tạo router /api/auth và /api/admin dùng chung Auth service.
  * @param {{
  *   db: import('knex').Knex,
  *   config: any,
@@ -24,7 +26,7 @@ import { createAuthService } from './auth.service.js';
  *   logger?: any,
  * }} deps
  */
-export function createAuthRouter({ db, config, loginLimiter, resendLimiter, mailer, logger }) {
+export function createAuthRouters({ db, config, loginLimiter, resendLimiter, mailer, logger }) {
   const router = Router();
   const repo = createAuthRepository(db);
   const authMailer = mailer ?? createAuthMailer({ config, logger });
@@ -60,5 +62,29 @@ export function createAuthRouter({ db, config, loginLimiter, resendLimiter, mail
   router.post('/logout', checkOrigin, controller.logout);
   router.get('/me', authenticate, controller.me);
 
-  return router;
+  router.post('/logout-all', checkOrigin, authenticate, controller.logoutAll);
+
+  router.post(
+    '/change-password',
+    checkOrigin,
+    authenticate,
+    validate({ body: changePasswordSchema }),
+    controller.changePassword,
+  );
+
+  const adminRouter = Router();
+  adminRouter.patch(
+    '/users/:userId/lock',
+    noStore,
+    checkOrigin,
+    authorize('admin'),
+    validate({ params: lockUserParamsSchema }),
+    controller.lockUser,
+  );
+
+  return { authRouter: router, adminRouter };
+}
+
+export function createAuthRouter(options) {
+  return createAuthRouters(options).authRouter;
 }

@@ -1,6 +1,7 @@
 import bcrypt from 'bcrypt';
 import { describe, expect, it } from 'vitest';
 import {
+  changePasswordSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
@@ -9,6 +10,22 @@ import {
 } from '../../src/modules/auth/auth.schemas.js';
 
 describe('bcrypt & auth.schemas', () => {
+  it.each([
+    ['ASCII', 'a'.repeat(72)],
+    ['UTF-8', 'ậ'.repeat(24)],
+  ])('áp dụng cùng giới hạn 72 byte cho đăng ký và đổi mật khẩu (%s)', (_, atLimit) => {
+    for (const [password, valid] of [[atLimit, true], [atLimit + 'a', false]]) {
+      const registration = registerSchema.safeParse({
+        email: 'user@example.test', fullName: 'Cinema User', password,
+      });
+      const change = changePasswordSchema.safeParse({
+        currentPassword: 'OldPassword@123', newPassword: password,
+      });
+      expect(registration.success).toBe(valid);
+      expect(change.success).toBe(valid);
+    }
+  });
+
   it('bcrypt.hash và bcrypt.compare khớp với mật khẩu đúng', async () => {
     const hash = await bcrypt.hash('Demo@1234', 4);
     expect(hash).not.toBe('Demo@1234');

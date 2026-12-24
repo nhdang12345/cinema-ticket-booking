@@ -4,9 +4,10 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { parseEnv } from '../../src/config/env.js';
+import { createAuthenticate } from '../../src/middlewares/auth.js';
 import { createRateLimiters } from '../../src/middlewares/security.js';
 import * as authRepository from '../../src/modules/auth/auth.repository.js';
-import { createAuthRouter } from '../../src/modules/auth/auth.routes.js';
+import { createAuthRouter, createAuthRouters } from '../../src/modules/auth/auth.routes.js';
 
 const testDbUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL_TEST;
 const ALLOWED_ORIGIN = 'http://localhost:5173';
@@ -56,10 +57,15 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     await db('users').del();
 
     const { loginLimiter, resendLimiter } = createRateLimiters(config);
+    const { authRouter, adminRouter } = createAuthRouters({ db, config, loginLimiter, resendLimiter });
     app = createApp({
       serviceName: 'api',
       config,
-      routes: [['/api/auth', createAuthRouter({ db, config, loginLimiter, resendLimiter })]],
+      routes: [
+        ['/api/auth', authRouter],
+        ['/api/admin', createAuthenticate(config)],
+        ['/api/admin', adminRouter],
+      ],
     });
   });
 
@@ -270,6 +276,121 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
       password: 'WrongPassword',
     });
     expect(limited.status).toBe(429);
+  });
+
+  async function createUserSessions(email, fullName) {
+    const credentials = { email, password: 'Password@123' };
+    const registered = await request(app).post('/api/auth/register').send({ ...credentials, fullName });
+    expect(registered.status).toBe(201);
+
+    const sessions = [];
+    for (let index = 0; index < 2; index += 1) {
+      const login = await request(app).post('/api/auth/login').send(credentials);
+      expect(login.status).toBe(200);
+      sessions.push({
+        bearer: `Bearer ${login.body.accessToken}`,
+        cookie: login.headers['set-cookie'][0].split(';')[0],
+      });
+    }
+    return { userId: registered.body.user.id, credentials, sessions };
+  }
+
+  async function expectSessionsRevoked(userId, sessions) {
+    const active = await db('refresh_tokens').where({ user_id: userId }).whereNull('revoked_at');
+    expect(active).toHaveLength(0);
+    for (const { cookie } of sessions) {
+      const response = await request(app).post('/api/auth/refresh')
+        .set('Origin', ALLOWED_ORIGIN)
+        .set('Cookie', cookie);
+      expect(response.status).toBe(401);
+    }
+  }
+
+  it('A5: đổi mật khẩu kiểm tra mật khẩu hiện tại và thu hồi mọi phiên khi thành công', async () => {
+    const { userId, credentials, sessions } = await createUserSessions('password@cinema.local', 'Password User');
+    const newPassword = 'NewPassword@456';
+    const changePassword = (currentPassword) => request(app).post('/api/auth/change-password')
+      .set('Origin', ALLOWED_ORIGIN)
+      .set('Authorization', sessions[0].bearer)
+      .set('Cookie', sessions[0].cookie)
+      .send({ currentPassword, newPassword });
+
+    const wrongPassword = await changePassword('WrongPassword@456');
+    expect(wrongPassword.status).toBe(400);
+    expect(wrongPassword.body.error.code).toBe('INVALID_CURRENT_PASSWORD');
+    expect(await db('refresh_tokens').where({ user_id: userId }).whereNull('revoked_at')).toHaveLength(2);
+
+    const changed = await changePassword(credentials.password);
+    expect(changed.status).toBe(204);
+    expect(changed.headers['set-cookie'][0]).toMatch(/^refresh_token=;/);
+    await expectSessionsRevoked(userId, sessions);
+
+    const oldLogin = await request(app).post('/api/auth/login').send(credentials);
+    expect(oldLogin.status).toBe(401);
+    const newLogin = await request(app).post('/api/auth/login').send({ ...credentials, password: newPassword });
+    expect(newLogin.status).toBe(200);
+  });
+
+  it('A5: admin chỉ khóa được tài khoản ngoài role admin và thu hồi mọi phiên của tài khoản đó', async () => {
+    const { userId, credentials, sessions } = await createUserSessions('locked@cinema.local', 'Locked User');
+    const adminCredentials = { email: 'admin@cinema.local', password: 'Password@123' };
+    const registered = await request(app).post('/api/auth/register').send({ ...adminCredentials, fullName: 'Admin User' });
+    expect(registered.status).toBe(201);
+    await db('users').where({ id: registered.body.user.id }).update({ role: 'admin' });
+    const adminLogin = await request(app).post('/api/auth/login').send(adminCredentials);
+    expect(adminLogin.status).toBe(200);
+
+    const lockUser = (id, bearer) => request(app).patch(`/api/admin/users/${id}/lock`)
+      .set('Origin', ALLOWED_ORIGIN)
+      .set('Authorization', bearer);
+
+    const denied = await lockUser(userId, sessions[0].bearer);
+    expect(denied.status).toBe(403);
+    expect((await db('users').where({ id: userId }).first()).locked_at).toBeNull();
+
+    const adminBearer = `Bearer ${adminLogin.body.accessToken}`;
+    const adminId = registered.body.user.id;
+    const selfLock = await lockUser(adminId.toUpperCase(), adminBearer);
+    expect(selfLock.status).toBe(403);
+    expect(selfLock.body.error.code).toBe('CANNOT_LOCK_SELF');
+    expect((await db('users').where({ id: adminId }).first()).locked_at).toBeNull();
+    expect(await db('refresh_tokens').where({ user_id: adminId }).whereNull('revoked_at')).toHaveLength(1);
+
+    const otherAdmin = await createUserSessions('other-admin@cinema.local', 'Other Admin');
+    await db('users').where({ id: otherAdmin.userId }).update({ role: 'admin' });
+    const deniedAdminLock = await lockUser(otherAdmin.userId, adminBearer);
+    expect(deniedAdminLock.status).toBe(403);
+    expect(deniedAdminLock.body.error.code).toBe('CANNOT_LOCK_ADMIN');
+    expect((await db('users').where({ id: otherAdmin.userId }).first()).locked_at).toBeNull();
+    const otherAdminTokens = await db('refresh_tokens').where({ user_id: otherAdmin.userId });
+    expect(otherAdminTokens).toHaveLength(otherAdmin.sessions.length);
+    expect(otherAdminTokens.every(({ revoked_at }) => revoked_at === null)).toBe(true);
+
+    expect((await lockUser('invalid-id', adminBearer)).status).toBe(400);
+    expect((await lockUser(randomUUID(), adminBearer)).status).toBe(404);
+    expect((await lockUser(userId, adminBearer)).status).toBe(204);
+    const lockedAt = (await db('users').where({ id: userId }).first()).locked_at;
+    expect(lockedAt).toBeInstanceOf(Date);
+    await expectSessionsRevoked(userId, sessions);
+
+    const login = await request(app).post('/api/auth/login').send(credentials);
+    expect(login.status).toBe(403);
+    expect(login.body.error.code).toBe('ACCOUNT_LOCKED');
+
+    expect((await lockUser(userId, adminBearer)).status).toBe(204);
+    expect((await db('users').where({ id: userId }).first()).locked_at).toEqual(lockedAt);
+  });
+
+  it('A5: đăng xuất mọi phiên thu hồi hai nhóm token của cùng tài khoản', async () => {
+    const { userId, sessions } = await createUserSessions('logout-all@cinema.local', 'Logout User');
+    const response = await request(app).post('/api/auth/logout-all')
+      .set('Origin', ALLOWED_ORIGIN)
+      .set('Authorization', sessions[0].bearer)
+      .set('Cookie', sessions[0].cookie);
+
+    expect(response.status).toBe(204);
+    expect(response.headers['set-cookie'][0]).toMatch(/^refresh_token=;/);
+    await expectSessionsRevoked(userId, sessions);
   });
 
   it('A2: đăng ký gửi link #token=, xác thực email idempotent kể cả sau revoke, và chặn login khi REQUIRE_EMAIL_VERIFICATION=true', async () => {
