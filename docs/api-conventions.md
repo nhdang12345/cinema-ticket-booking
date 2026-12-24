@@ -29,7 +29,8 @@ Sử dụng middleware `validate({ body, query, params })` từ `services/api/sr
 
 ## 3. Bảo mật & Header chuẩn
 
-- Giới hạn JSON body: tối đa `10kb` (`413 PAYLOAD_TOO_LARGE` nếu vượt quá).
+- Giới hạn JSON body: `/api/auth` tối đa 10 KB, các route khác tối đa 100 KB. Vượt giới hạn trả `413 PAYLOAD_TOO_LARGE`.
+- API áp dụng rate limit toàn cục trước khi đọc JSON. Khi vượt hạn mức, API trả `429 RATE_LIMITED`. Hai endpoint health check được miễn giới hạn này.
 - `x-request-id`: tự động sinh UUID hoặc giữ lại từ request để truy vết log xuyên dịch vụ.
 - Các endpoint nhạy cảm (`/api/auth/*`) luôn gắn `Cache-Control: no-store`.
 - CORS chỉ cho phép danh sách `CORS_ORIGINS` (bật `credentials: true`, không dùng `*`).
