@@ -4,6 +4,8 @@ import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import knexConfig from '../../knexfile.js';
 import { createApp } from '../../src/app.js';
+import { createAuthenticate } from '../../src/middlewares/auth.js';
+import { signAccessToken } from '../../src/modules/auth/auth.tokens.js';
 import { createShowtimeRouter } from '../../src/modules/showtimes/router.js';
 import { createShowtimeService, getBookableShowtime } from '../../src/modules/showtimes/service.js';
 import { createCinemaService } from '../../src/modules/cinemas/service.js';
@@ -126,6 +128,57 @@ async function waitForWaiter(blockerPid) {
 }
 
 describe('B5 draft HTTP and cinema scope', () => {
+  it('A6: Bearer JWT kiểm tra vai trò và phạm vi rạp trên route suất chiếu', async () => {
+    const config = {
+      JWT_ACCESS_SECRET: 'a6-integration-test-secret-at-least-32-bytes',
+      JWT_ISSUER: 'cinema-api-test',
+      JWT_AUDIENCE: 'cinema-web-test',
+      JWT_ACCESS_TTL_SECONDS: 900,
+    };
+
+    const showtimeA = await draft();
+    const showtimeB = await draft({ roomId: ids.otherRoom });
+
+    const securedApp = createApp({
+      routes: [
+        ['/api/admin', createAuthenticate(config)],
+        ['/api', createShowtimeRouter({ db, now })],
+      ],
+    });
+
+    async function getShowtime(id, user) {
+      const req = request(securedApp).get(`/api/admin/showtimes/${id}`);
+
+      if (user) {
+        const token = await signAccessToken(user, config);
+        return req.set('Authorization', `Bearer ${token}`);
+      }
+
+      return req;
+    }
+
+    const managerA = {
+      id: randomUUID(),
+      role: 'manager',
+      cinema_id: ids.cinema,
+    };
+
+    expect((await getShowtime(showtimeA.id)).status).toBe(401);
+    expect((await getShowtime(showtimeA.id, {
+      id: randomUUID(), role: 'customer',
+    })).status).toBe(403);
+
+    expect((await getShowtime(showtimeA.id, {
+      id: randomUUID(), role: 'manager',
+    })).status).toBe(403);
+
+    expect((await getShowtime(showtimeA.id, managerA)).status).toBe(200);
+    expect((await getShowtime(showtimeB.id, managerA)).status).toBe(404);
+    expect((await getShowtime(showtimeB.id, {
+      id: randomUUID(), role: 'admin',
+    })).status).toBe(200);
+  });
+
   it('POST 201, GET 200 và DTO đúng schema, draft không có giá', async () => {
     const res = await request(app()).post('/admin/showtimes').send(input());
     expect(res.status).toBe(201);
