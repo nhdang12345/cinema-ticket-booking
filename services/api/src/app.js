@@ -5,6 +5,7 @@ import express from 'express';
 import helmet from 'helmet';
 import pino from 'pino';
 import pinoHttp from 'pino-http';
+import { API_BASE_PATH } from './api-path.js';
 import { errorHandler } from './middlewares/errorHandler.js';
 import { createCorsMiddleware, createRateLimiters } from './middlewares/security.js';
 
@@ -55,13 +56,6 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [], co
       autoLogging: { ignore: (req) => req.url.startsWith('/health') },
     }),
   );
-  app.use('/api/auth', express.json({ limit: '10kb' }));
-  app.use(express.json({ limit: '100kb' }));
-  if (config) {
-    const { globalLimiter } = createRateLimiters(config);
-    app.use(globalLimiter);
-  }
-
   // Liveness: process còn sống
   app.get('/health', (req, res) => {
     res.json({ status: 'ok', service: serviceName });
@@ -77,6 +71,14 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [], co
       res.status(503).json({ status: 'unavailable', service: serviceName });
     }
   });
+
+  // Health check xử lý phía trên. Các request khác được giới hạn trước khi đọc JSON.
+  if (config) {
+    const { globalLimiter } = createRateLimiters(config);
+    app.use(globalLimiter);
+  }
+  app.use(API_BASE_PATH + '/auth', express.json({ limit: '10kb' }));
+  app.use(express.json({ limit: '100kb' }));
 
   for (const [path, router] of routes) {
     app.use(path, router);

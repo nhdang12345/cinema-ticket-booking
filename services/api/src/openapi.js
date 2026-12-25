@@ -25,7 +25,8 @@ export function buildApiOpenApi() {
       title: 'Cinema Ticket Booking API',
       version: '0.1.0',
       description: 'API lõi cho rạp, phòng, phim, combo và suất chiếu. '
-        + 'Các route quản trị cần middleware xác thực của TV1.',
+        + 'Các route quản trị cần middleware xác thực của TV1. '
+        + 'Khi vượt hạn mức request, API trả 429 RATE_LIMITED trước khi đọc JSON.',
     },
     servers: [{ url: API_BASE_PATH }],
     tags: fragments.flatMap(({ tags }) => tags),
