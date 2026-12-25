@@ -516,4 +516,64 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
       .send({ email: 'nobody@example.com' });
     expect(blocked.status).toBe(429);
   });
+
+  it('A8: admin xem danh sách, gán rạp và thu hồi refresh token cũ', async () => {
+    const target = await createUserSessions('a8-user@example.com', 'A8 User');
+    const actor = await createUserSessions('a8-admin@example.com', 'A8 Admin');
+
+    // Chỉ nâng quyền trực tiếp trong database test để tạo fixture admin.
+    await db('users').where({ id: actor.userId }).update({ role: 'admin' });
+
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send(actor.credentials)
+      .expect(200);
+    const adminBearer = `Bearer ${adminLogin.body.accessToken}`;
+
+    await request(app).get('/api/admin/users').expect(401);
+    await request(app)
+      .get('/api/admin/users')
+      .set('Authorization', target.sessions[0].bearer)
+      .expect(403);
+
+    await request(app)
+      .get('/api/admin/users?pageSize=101')
+      .set('Authorization', adminBearer)
+      .expect(400);
+
+    const list = await request(app)
+      .get('/api/admin/users?page=1&pageSize=1')
+      .set('Authorization', adminBearer)
+      .expect(200);
+    expect(list.body.data).toHaveLength(1);
+    expect(list.body.pagination).toEqual({
+      page: 1, pageSize: 1, total: 2, totalPages: 2,
+    });
+    expect(list.body.data[0]).not.toHaveProperty('password_hash');
+
+    const [cinema] = await db('cinemas')
+      .insert({ id: randomUUID(), name: 'Rạp A8', city: 'Hồ Chí Minh', address: 'Địa chỉ test' })
+      .returning('id');
+
+    const patchAccess = (body, userId = target.userId) => request(app)
+      .patch(`/api/admin/users/${userId}/access`)
+      .set('Origin', ALLOWED_ORIGIN)
+      .set('Authorization', adminBearer)
+      .send(body);
+
+    await patchAccess({ role: 'staff', cinemaId: null }).expect(400);
+    await patchAccess({ role: 'admin', cinemaId: null }).expect(400);
+    const missingCinema = await patchAccess({ role: 'staff', cinemaId: randomUUID() }).expect(404);
+    expect(missingCinema.body.error.code).toBe('CINEMA_NOT_FOUND');
+    const protectedAdmin = await patchAccess({ role: 'customer', cinemaId: null }, actor.userId).expect(403);
+    expect(protectedAdmin.body.error.code).toBe('CANNOT_UPDATE_ADMIN');
+
+    await patchAccess({ role: 'customer', cinemaId: null }).expect(200);
+    const activeTokens = await db('refresh_tokens').where({ user_id: target.userId }).whereNull('revoked_at');
+    expect(activeTokens).toHaveLength(2);
+    const updated = await patchAccess({ role: 'staff', cinemaId: cinema.id }).expect(200);
+    expect(updated.body.data).toMatchObject({ role: 'staff', cinemaId: cinema.id });
+
+    await expectSessionsRevoked(target.userId, target.sessions);
+  });
 });

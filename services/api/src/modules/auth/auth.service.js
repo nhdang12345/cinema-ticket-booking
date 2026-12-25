@@ -350,6 +350,51 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
       });
     },
 
+    async listUsers({ page, pageSize }) {
+      const { rows, total } = await repo.listUsers({ page, pageSize });
+
+      return {
+        data: rows.map(toSafeUser),
+        pagination: {
+          page,
+          pageSize,
+          total,
+          totalPages: Math.ceil(total / pageSize),
+        },
+      };
+    },
+
+    async updateUserAccess(userId, access) {
+      try {
+        return await db.transaction(async (trx) => {
+          const user = await repo.findUserByIdForUpdate(userId, trx);
+
+          if (!user) {
+            throw new AppError(404, 'USER_NOT_FOUND', 'Không tìm thấy tài khoản');
+          }
+
+          if (user.role === 'admin') {
+            throw new AppError(403, 'CANNOT_UPDATE_ADMIN', 'Không thể đổi quyền tài khoản quản trị viên');
+          }
+
+          if (user.role === access.role && user.cinema_id === access.cinemaId) {
+            return { data: toSafeUser(user) };
+          }
+
+          const updatedUser = await repo.updateUserAccess(user.id, access, trx);
+          await repo.revokeUserRefreshTokens(user.id, trx);
+
+          return { data: toSafeUser(updatedUser) };
+        });
+      } catch (err) {
+        if (err?.code === '23503' && err?.constraint === 'users_cinema_id_fk') {
+          throw new AppError(404, 'CINEMA_NOT_FOUND', 'Không tìm thấy cụm rạp');
+        }
+
+        throw err;
+      }
+    },
+
     async lockUser(userId, actorUserId) {
       if (userId.toLowerCase() === actorUserId.toLowerCase()) {
         throw new AppError(403, 'CANNOT_LOCK_SELF', 'Không thể tự khóa tài khoản của mình');

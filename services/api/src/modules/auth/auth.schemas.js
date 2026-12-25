@@ -77,3 +77,23 @@ export const changePasswordSchema = z.object({
 export const lockUserParamsSchema = z.object({
   userId: z.uuid(),
 });
+
+const positivePageNumber = (max) => z.string().regex(/^[1-9]\d*$/)
+  .transform(Number)
+  .pipe(z.number().int().max(max));
+
+export const listUsersQuerySchema = z.strictObject({
+  page: positivePageNumber(2147483647).prefault('1'),
+  pageSize: positivePageNumber(100).prefault('20'),
+});
+
+export const updateUserAccessSchema = z.discriminatedUnion('role', [
+  z.strictObject({
+    role: z.literal('customer'),
+    cinemaId: z.null(),
+  }),
+  z.strictObject({
+    role: z.enum(['staff', 'manager']),
+    cinemaId: z.uuid().transform((id) => id.toLowerCase()),
+  }),
+]);
