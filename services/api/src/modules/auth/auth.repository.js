@@ -162,5 +162,33 @@ export function createAuthRepository(db) {
           updated_at: trx.fn.now(),
         });
     },
+
+    async listUsers({ page, pageSize }) {
+      const rows = await db('users')
+        .select(
+          'id', 'email', 'full_name', 'phone', 'role', 'cinema_id', 'email_verified_at', 'created_at', 'updated_at',
+        )
+        .orderBy('created_at', 'desc')
+        .orderBy('id', 'asc')
+        .limit(pageSize)
+        .offset((page - 1) * pageSize);
+
+      const { total } = await db('users').count({ total: 'id' }).first();
+
+      return { rows, total: Number(total) };
+    },
+
+    async updateUserAccess(userId, { role, cinemaId }, trx) {
+      const [user] = await trx('users')
+        .where({ id: userId })
+        .update({
+          role,
+          cinema_id: cinemaId,
+          updated_at: trx.fn.now(),
+        })
+        .returning('*');
+
+      return user;
+    },
   };
 }

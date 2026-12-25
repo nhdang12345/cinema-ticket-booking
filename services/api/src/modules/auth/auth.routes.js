@@ -7,10 +7,12 @@ import { createAuthMailer } from './auth.mailer.js';
 import { createAuthRepository } from './auth.repository.js';
 import {
   changePasswordSchema,
+  listUsersQuerySchema,
   lockUserParamsSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
+  updateUserAccessSchema,
   verifyEmailSchema,
 } from './auth.schemas.js';
 import { createAuthService } from './auth.service.js';
@@ -73,6 +75,26 @@ export function createAuthRouters({ db, config, loginLimiter, resendLimiter, mai
   );
 
   const adminRouter = Router();
+  adminRouter.get(
+    '/users',
+    noStore,
+    authorize('admin'),
+    validate({ query: listUsersQuerySchema }),
+    controller.listUsers,
+  );
+
+  adminRouter.patch(
+    '/users/:userId/access',
+    noStore,
+    checkOrigin,
+    authorize('admin'),
+    validate({
+      params: lockUserParamsSchema,
+      body: updateUserAccessSchema,
+    }),
+    controller.updateUserAccess,
+  );
+
   adminRouter.patch(
     '/users/:userId/lock',
     noStore,

@@ -110,6 +110,25 @@ export function createAuthController(service, config) {
       }
     },
 
+    async listUsers(req, res, next) {
+      try {
+        const result = await service.listUsers(req.valid.query);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async updateUserAccess(req, res, next) {
+      try {
+        const { userId } = req.valid.params;
+        const result = await service.updateUserAccess(userId, req.valid.body);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
     async lockUser(req, res, next) {
       try {
         await service.lockUser(req.valid.params.userId, req.auth.userId);
