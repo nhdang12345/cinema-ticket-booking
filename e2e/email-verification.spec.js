@@ -32,7 +32,7 @@ test.describe('Xác thực email', () => {
     await page.goto('/register');
     await page.getByLabel('Họ và tên').fill('Khách E2E');
     await page.getByLabel('Email').fill(email);
-    await page.getByLabel('Mật khẩu', { exact: true }).fill(PASSWORD);
+    await page.getByLabel(/^Mật khẩu/).fill(PASSWORD);
     await page.getByLabel('Xác nhận mật khẩu').fill(PASSWORD);
     await page.getByRole('button', { name: 'Đăng ký' }).click();
     await expect(page.getByRole('heading', { name: 'Kiểm tra email của bạn' })).toBeVisible();
@@ -44,7 +44,9 @@ test.describe('Xác thực email', () => {
     await expect(page).toHaveURL(/\/verify-email$/);
     await expectAccessible();
 
-    // Bấm lại link cũ: idempotent
+    // Bấm lại link cũ: idempotent. Rời trang trước để goto tải lại thật,
+    // vì chỉ đổi #hash trên cùng URL thì trình duyệt không tải lại trang.
+    await page.goto('/');
     await page.goto(`/verify-email${hash}`);
     await expect(page.getByRole('heading', { name: 'Email đã được xác thực trước đó' })).toBeVisible();
 
