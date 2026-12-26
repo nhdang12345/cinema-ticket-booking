@@ -40,9 +40,7 @@ export default function LoginPage() {
     try {
       const data = await login(values);
       toast.success('Đăng nhập thành công');
-      if (data.user?.role === 'staff') {
-        navigate('/admin/check-in');
-      } else if (['admin', 'manager'].includes(data.user?.role)) {
+      if (['admin', 'manager'].includes(data.user?.role)) {
         navigate('/admin');
       } else {
         navigate('/');
@@ -96,6 +94,9 @@ export default function LoginPage() {
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </Button>
+            <Link to="/verify-email" className="text-sm font-medium text-primary hover:underline">
+              Gửi lại email xác thực
+            </Link>
             <p className="text-center text-sm text-muted-foreground">
               Chưa có tài khoản?{' '}
               <Link to="/register" className="font-medium text-primary underline-offset-4 hover:underline">

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router';
+import { Link } from 'react-router';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { toast } from 'sonner';
 import { z } from 'zod';
@@ -15,13 +15,15 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/AuthContext.jsx';
+import { newPasswordSchema } from '@/features/auth/passwordSchema.js';
+import { ResendVerificationForm } from '@/features/auth/ResendVerificationForm.jsx';
 
 const registerSchema = z
   .object({
     fullName: z.string().trim().min(1, 'Vui lòng nhập họ tên').max(150, 'Họ tên tối đa 150 ký tự'),
-    email: z.string().trim().email('Email không hợp lệ').max(255, 'Email tối đa 255 ký tự'),
+    email: z.string().trim().email('Email không hợp lệ').max(254, 'Email tối đa 254 ký tự'),
     phone: z.string().trim().max(20, 'Số điện thoại tối đa 20 ký tự').optional(),
-    password: z.string().min(8, 'Mật khẩu phải có ít nhất 8 ký tự').max(128, 'Mật khẩu tối đa 128 ký tự'),
+    password: newPasswordSchema,
     confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -31,8 +33,9 @@ const registerSchema = z
 
 export default function RegisterPage() {
   const { register: registerAccount } = useAuth();
-  const navigate = useNavigate();
   const [serverError, setServerError] = useState('');
+  // { email, emailSent } sau khi đăng ký thành công
+  const [registered, setRegistered] = useState(null);
 
   const {
     register,
@@ -46,18 +49,22 @@ export default function RegisterPage() {
   const onSubmit = async (values) => {
     setServerError('');
     try {
-      await registerAccount({
+      const data = await registerAccount({
         fullName: values.fullName,
         email: values.email,
         phone: values.phone || undefined,
         password: values.password,
       });
-      toast.success('Đăng ký thành công, vui lòng đăng nhập');
-      navigate('/login');
+      toast.success('Đăng ký thành công');
+      setRegistered({ email: data?.user?.email ?? values.email, emailSent: data?.emailSent });
     } catch (err) {
       setServerError(err.message || 'Đăng ký thất bại');
     }
   };
+
+  if (registered) {
+    return <RegisteredNotice {...registered} />;
+  }
 
   return (
     <div className="mx-auto flex max-w-md flex-col justify-center py-8">
@@ -139,6 +146,40 @@ export default function RegisterPage() {
             </p>
           </CardFooter>
         </form>
+      </Card>
+    </div>
+  );
+}
+
+/** Màn hình sau khi đăng ký: báo đã gửi email xác thực, hoặc cho gửi lại nếu chưa gửi được. */
+function RegisteredNotice({ email, emailSent }) {
+  const failed = emailSent === false;
+
+  return (
+    <div className="mx-auto flex max-w-md flex-col justify-center py-8">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl">
+            <h1>{failed ? 'Chưa gửi được email xác thực' : 'Kiểm tra email của bạn'}</h1>
+          </CardTitle>
+          <CardDescription role="status">
+            {failed
+              ? `Tài khoản ${email} đã được tạo nhưng hệ thống chưa gửi được email xác thực. Bạn có thể gửi lại bên dưới.`
+              : `Tài khoản đã được tạo. Chúng tôi đã gửi liên kết xác thực đến ${email}.`}
+          </CardDescription>
+        </CardHeader>
+
+        {failed && (
+          <CardContent>
+            <ResendVerificationForm defaultEmail={email} />
+          </CardContent>
+        )}
+
+        <CardFooter className="flex flex-col gap-3 pt-4">
+          <Button asChild className="w-full">
+            <Link to="/login">Đăng nhập</Link>
+          </Button>
+        </CardFooter>
       </Card>
     </div>
   );

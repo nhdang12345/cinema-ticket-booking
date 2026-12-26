@@ -13,7 +13,7 @@ const NAV_ITEMS = [
   { to: '/tickets/lookup', label: 'Tra cứu vé' },
 ];
 
-const STAFF_ROLES = ['staff', 'manager', 'admin'];
+const DASHBOARD_ROLES = ['admin', 'manager'];
 
 function navClass({ isActive }) {
   return cn(
@@ -50,6 +50,11 @@ export default function CustomerLayout() {
               </SheetHeader>
               <nav aria-label="Menu chính" className="flex flex-col gap-1 px-4">
                 {links(() => setOpen(false))}
+                {isAuthenticated && (
+                  <NavLink to="/profile" className={navClass} onClick={() => setOpen(false)}>
+                    Hồ sơ
+                  </NavLink>
+                )}
               </nav>
             </SheetContent>
           </Sheet>
@@ -65,12 +70,14 @@ export default function CustomerLayout() {
           <div className="ml-auto flex items-center gap-2">
             {isAuthenticated ? (
               <>
-                {STAFF_ROLES.includes(user.role) && (
+                {DASHBOARD_ROLES.includes(user.role) && (
                   <Button asChild variant="outline" size="sm">
                     <Link to="/admin">Quản trị</Link>
                   </Button>
                 )}
-                <span className="hidden text-sm sm:inline">{user.fullName}</span>
+                <Link to="/profile" className="hidden truncate text-sm hover:underline md:inline">
+                  {user.fullName}
+                </Link>
                 <Button variant="ghost" size="sm" onClick={logout}>
                   Đăng xuất
                 </Button>

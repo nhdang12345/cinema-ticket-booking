@@ -16,6 +16,9 @@ export const router = createBrowserRouter([
 
       { path: 'login', lazy: page(() => import('./pages/auth/LoginPage.jsx')) },
       { path: 'register', lazy: page(() => import('./pages/auth/RegisterPage.jsx')) },
+      { path: 'verify-email', lazy: page(() => import('./pages/auth/VerifyEmailPage.jsx')) },
+      { path: 'profile', lazy: page(() => import('./pages/auth/ProfilePage.jsx')) },
+      { path: 'change-password', lazy: page(() => import('./pages/auth/ChangePasswordPage.jsx')) },
       // TV2: { path: 'movies', lazy: page(() => import('./pages/movies/MovieListPage.jsx')) },
       // TV2: { path: 'showtimes', lazy: page(() => import('./pages/showtimes/ShowtimesPage.jsx')) },
       // TV3: { path: 'booking/:showtimeId', lazy: page(() => import('./pages/booking/BookingPage.jsx')) },
@@ -40,4 +43,4 @@ export const router = createBrowserRouter([
       // TV3: { path: 'check-in', lazy: page(() => import('./pages/admin/CheckInPage.jsx')) },
     ],
   },
-]);
+]);

@@ -18,10 +18,12 @@
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "build": "npm run build --workspaces --if-present",
+    "bundle:check": "node scripts/check-bundle-size.js",
     "migrate": "npm run migrate -w services/api",
     "seed": "npm run seed -w services/api",
     "keys:service": "node scripts/generate-service-keys.js",
     "test:e2e": "playwright test",
+    "perf:load": "node scripts/load-test.js",
     "openapi:lint": "npm run openapi:generate -w services/api && redocly lint --extends minimal services/api/openapi.generated.json"
   },
   "devDependencies": {
@@ -30,6 +32,7 @@
     "@playwright/test": "^1.65.2",
     "@redocly/cli": "^2.89.0",
     "@vitest/coverage-v8": "5.1.2",
+    "autocannon": "^9.0.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",

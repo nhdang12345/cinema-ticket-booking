@@ -56,6 +56,10 @@ services:
         # Request đi qua 2 proxy (Vercel → Render) trước khi tới Express
       - key: TRUST_PROXY
         value: "2"
+      - key: WEB_BASE_URL
+        value: https://cinema-ticket-booking-two.vercel.app
+      - key: NOTIFICATION_SERVICE_URL
+        value: https://cinema-notification-nsg3.onrender.com
 
   - type: web
     name: cinema-payment

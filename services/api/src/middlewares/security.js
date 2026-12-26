@@ -48,7 +48,7 @@ export function createCorsMiddleware(allowedOrigins) {
 }
 
 /**
- * Tạo các rate limiter toàn cục, đăng nhập (chỉ đếm lần thất bại) và gửi lại email xác thực.
+ * Tạo các rate limiter toàn cục, đăng nhập (chỉ đếm lần thất bại), gửi lại email xác thực và giữ ghế.
  * @param {{
  *   RATE_LIMIT_WINDOW_MS: number,
  *   RATE_LIMIT_MAX: number,
@@ -56,6 +56,8 @@ export function createCorsMiddleware(allowedOrigins) {
  *   AUTH_LOGIN_RATE_LIMIT_MAX: number,
  *   AUTH_RESEND_RATE_LIMIT_WINDOW_MS: number,
  *   AUTH_RESEND_RATE_LIMIT_MAX: number,
+ *   SEAT_HOLD_RATE_LIMIT_WINDOW_MS: number,
+ *   SEAT_HOLD_RATE_LIMIT_MAX: number,
  * }} config
  */
 export function createRateLimiters(config) {
@@ -105,5 +107,20 @@ export function createRateLimiters(config) {
     },
   });
 
-  return { globalLimiter, loginLimiter, resendLimiter };
+  const holdLimiter = rateLimit({
+    windowMs: config.SEAT_HOLD_RATE_LIMIT_WINDOW_MS,
+    limit: config.SEAT_HOLD_RATE_LIMIT_MAX,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Bạn giữ ghế quá nhiều lần, vui lòng thử lại sau',
+        },
+      });
+    },
+  });
+
+  return { globalLimiter, loginLimiter, resendLimiter, holdLimiter };
 }
