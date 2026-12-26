@@ -25,6 +25,13 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [] } =
   app.use(
     pinoHttp({
       logger,
+      serializers: {
+        req: (req) => ({
+          id: req.id,
+          method: req.method,
+          url: /\/api\/checkout(?:\/|\?|$)/i.test(req.url) ? '/api/checkout/[redacted]' : req.url,
+        }),
+      },
       genReqId: (req, res) => {
         const id = req.headers['x-request-id'] ?? randomUUID();
         res.setHeader('x-request-id', id);
@@ -63,7 +70,10 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [] } =
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     const status = err.status ?? err.statusCode ?? 500;
-    if (status >= 500) req.log?.error({ err }, 'Unhandled error');
+    if (status >= 500) req.log?.error({ status, code: err.code }, 'Payment request failed');
+    if (err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'JSON không hợp lệ' } });
+    }
     const isClientError = status < 500;
     res.status(status).json({
       error: {
