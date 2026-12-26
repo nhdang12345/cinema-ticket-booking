@@ -1,4 +1,5 @@
 import { createBrowserRouter } from 'react-router';
+import RequireAuth from './features/auth/RequireAuth.jsx';
 import CustomerLayout from './layouts/CustomerLayout.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
 import ErrorPage from './pages/ErrorPage.jsx';
@@ -17,8 +18,13 @@ export const router = createBrowserRouter([
       { path: 'login', lazy: page(() => import('./pages/auth/LoginPage.jsx')) },
       { path: 'register', lazy: page(() => import('./pages/auth/RegisterPage.jsx')) },
       { path: 'verify-email', lazy: page(() => import('./pages/auth/VerifyEmailPage.jsx')) },
-      { path: 'profile', lazy: page(() => import('./pages/auth/ProfilePage.jsx')) },
-      { path: 'change-password', lazy: page(() => import('./pages/auth/ChangePasswordPage.jsx')) },
+      {
+        element: <RequireAuth />,
+        children: [
+          { path: 'profile', lazy: page(() => import('./pages/auth/ProfilePage.jsx')) },
+          { path: 'change-password', lazy: page(() => import('./pages/auth/ChangePasswordPage.jsx')) },
+        ],
+      },
       // TV2: { path: 'movies', lazy: page(() => import('./pages/movies/MovieListPage.jsx')) },
       // TV2: { path: 'showtimes', lazy: page(() => import('./pages/showtimes/ShowtimesPage.jsx')) },
       // TV3: { path: 'booking/:showtimeId', lazy: page(() => import('./pages/booking/BookingPage.jsx')) },
@@ -29,18 +35,27 @@ export const router = createBrowserRouter([
   },
   {
     path: '/admin',
-    Component: AdminLayout,
+    element: <RequireAuth roles={['admin', 'manager', 'staff']} />,
     ErrorBoundary: ErrorPage,
-    // TV1: thêm loader kiểm tra đăng nhập + vai trò (route guard) tại đây
     children: [
-      { index: true, lazy: page(() => import('./pages/admin/DashboardPage.jsx')) },
-
-      // TV1: { path: 'users', lazy: page(() => import('./pages/admin/UsersPage.jsx')) },
-      // TV2: { path: 'cinemas', lazy: page(() => import('./pages/admin/CinemasPage.jsx')) },
-      // TV2: { path: 'movies', lazy: page(() => import('./pages/admin/MoviesPage.jsx')) },
-      // TV2: { path: 'showtimes', lazy: page(() => import('./pages/admin/ShowtimesPage.jsx')) },
-      // TV2: { path: 'pricing', lazy: page(() => import('./pages/admin/PricingPage.jsx')) },
-      // TV3: { path: 'check-in', lazy: page(() => import('./pages/admin/CheckInPage.jsx')) },
+      {
+        Component: AdminLayout,
+        children: [
+          {
+            element: <RequireAuth roles={['admin', 'manager']} />,
+            children: [
+              { index: true, lazy: page(() => import('./pages/admin/DashboardPage.jsx')) },
+            ],
+          },
+          // Gắn guard theo quyền của từng trang khi thêm các route bên dưới.
+          // TV1: { path: 'users', lazy: page(() => import('./pages/admin/UsersPage.jsx')) },
+          // TV2: { path: 'cinemas', lazy: page(() => import('./pages/admin/CinemasPage.jsx')) },
+          // TV2: { path: 'movies', lazy: page(() => import('./pages/admin/MoviesPage.jsx')) },
+          // TV2: { path: 'showtimes', lazy: page(() => import('./pages/admin/ShowtimesPage.jsx')) },
+          // TV2: { path: 'pricing', lazy: page(() => import('./pages/admin/PricingPage.jsx')) },
+          // TV3: { path: 'check-in', lazy: page(() => import('./pages/admin/CheckInPage.jsx')) },
+        ],
+      },
     ],
   },
 ]);
