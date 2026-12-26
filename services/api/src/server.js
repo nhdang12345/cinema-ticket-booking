@@ -7,12 +7,17 @@ import { createRateLimiters } from './middlewares/security.js';
 import { createAuthRouters } from './modules/auth/auth.routes.js';
 import { createCinemaRouter } from './modules/cinemas/router.js';
 import { createCatalogRouter } from './modules/catalog/router.js';
+import { createPaymentWebhookRouter } from './modules/payments/router.js';
+import { createPaymentEventService } from './modules/payments/service.js';
 import { createShowtimeRouter } from './modules/showtimes/router.js';
 import { createShowtimeService } from './modules/showtimes/service.js';
 import { startShowtimeJob } from './modules/showtimes/job.js';
 import { createOpenApiRouter } from './openapi-router.js';
 
 const config = loadEnv();
+for (const name of ['SERVICE_AUTH_PRIVATE_KEY', 'PAYMENT_WEBHOOK_SECRET']) {
+  if (!config[name]) logger.warn(`Thiếu ${name}, luồng liên service tương ứng sẽ không hoạt động`);
+}
 const db = createDb(config.NODE_ENV, config.DATABASE_URL);
 const { loginLimiter, resendLimiter } = createRateLimiters(config);
 const { authRouter, adminRouter } = createAuthRouters({ db, config, loginLimiter, resendLimiter, logger });
@@ -21,6 +26,12 @@ const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
   config,
+  rawRoutes: [
+    [API_BASE_PATH, createPaymentWebhookRouter({
+      service: createPaymentEventService(db),
+      secret: config.PAYMENT_WEBHOOK_SECRET,
+    })],
+  ],
   routes: [
     [`${API_BASE_PATH}/auth`, authRouter],
     [`${API_BASE_PATH}/admin`, createAuthenticate(config)],

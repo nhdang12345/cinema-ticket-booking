@@ -15,6 +15,7 @@ export const logger = pino({
     paths: [
       'req.headers.authorization',
       'req.headers.cookie',
+      'req.headers["x-webhook-signature"]',
       'res.headers["set-cookie"]',
       '*.password',
       '*.token',
@@ -30,9 +31,10 @@ export const logger = pino({
  * @param {string} options.serviceName
  * @param {() => Promise<unknown>} [options.readinessCheck] ví dụ () => db.raw('select 1')
  * @param {Array<[string, import('express').Router]>} [options.routes] các router nghiệp vụ
+ * @param {Array<[string, import('express').Router]>} [options.rawRoutes] các router tự đọc raw body, chạy trước parser JSON
  * @param {any} [options.config] cấu hình môi trường đã kiểm chứng
  */
-export function createApp({ serviceName = 'api', readinessCheck, routes = [], config } = {}) {
+export function createApp({ serviceName = 'api', readinessCheck, routes = [], rawRoutes = [], config } = {}) {
   const app = express();
 
   app.disable('x-powered-by');
@@ -76,6 +78,9 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [], co
   if (config) {
     const { globalLimiter } = createRateLimiters(config);
     app.use(globalLimiter);
+  }
+  for (const [path, router] of rawRoutes) {
+    app.use(path, router);
   }
   app.use(API_BASE_PATH + '/auth', express.json({ limit: '10kb' }));
   app.use(express.json({ limit: '100kb' }));
