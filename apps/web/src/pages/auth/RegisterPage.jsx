@@ -15,14 +15,15 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/AuthContext.jsx';
+import { newPasswordSchema } from '@/features/auth/passwordSchema.js';
 import { ResendVerificationForm } from '@/features/auth/ResendVerificationForm.jsx';
 
 const registerSchema = z
   .object({
     fullName: z.string().trim().min(1, 'Vui lòng nhập họ tên').max(150, 'Họ tên tối đa 150 ký tự'),
-    email: z.string().trim().email('Email không hợp lệ').max(255, 'Email tối đa 255 ký tự'),
+    email: z.string().trim().email('Email không hợp lệ').max(254, 'Email tối đa 254 ký tự'),
     phone: z.string().trim().max(20, 'Số điện thoại tối đa 20 ký tự').optional(),
-    password: z.string().min(8, 'Mật khẩu phải có ít nhất 8 ký tự').max(128, 'Mật khẩu tối đa 128 ký tự'),
+    password: newPasswordSchema,
     confirmPassword: z.string().min(1, 'Vui lòng xác nhận mật khẩu'),
   })
   .refine((data) => data.password === data.confirmPassword, {
