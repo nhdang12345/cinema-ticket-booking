@@ -6,9 +6,17 @@ import {
   buildPaymentOpenApi,
   checkoutPath,
   idempotencyHeader,
+  paymentRefundsPath,
   paymentSessionsPath,
 } from './openapi.js';
-import { checkoutResult, checkoutToken, createPaymentRequest, idempotencyKey } from './payment-schema.js';
+import {
+  checkoutResult,
+  checkoutToken,
+  createPaymentRequest,
+  idempotencyKey,
+  paymentId,
+  refundPaymentRequest,
+} from './payment-schema.js';
 import { createServiceAuth } from './service-auth.js';
 
 export { apiBasePath };
@@ -68,6 +76,26 @@ export function createPaymentRouter({ store, config }) {
     return res.status(201).json({
       data: { paymentId: session.paymentId, checkoutUrl, expiresAt: session.expiresAt },
     });
+  });
+
+  router.post(paymentRefundsPath.replace('{paymentId}', ':paymentId'), async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const scopes = await authenticate(req);
+    if (!scopes) return replyError(res, 401, 'UNAUTHORIZED', 'Thông tin xác thực service không hợp lệ');
+    if (!scopes.has('payments:refund')) {
+      return replyError(res, 403, 'FORBIDDEN', 'Token không có quyền hoàn tiền');
+    }
+
+    const key = idempotencyKey.safeParse(req.get(idempotencyHeader));
+    const input = refundPaymentRequest.safeParse(req.body);
+    if (!key.success || !input.success) {
+      return replyError(res, 400, 'VALIDATION_ERROR', 'Dữ liệu hoàn tiền hoặc Idempotency-Key không hợp lệ');
+    }
+
+    const id = paymentId.safeParse(req.params.paymentId);
+    const refund = id.success ? await store.refundPayment(id.data, input.data) : null;
+    if (!refund) return replyError(res, 404, 'NOT_FOUND', 'Không tìm thấy thanh toán');
+    return res.json({ data: refund });
   });
 
   // Chromium also checks the redirect from a form against form-action.

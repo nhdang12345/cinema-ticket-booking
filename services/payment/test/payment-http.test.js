@@ -24,6 +24,9 @@ const input = {
 const checkoutToken = randomBytes(32).toString('base64url');
 const session = { ...input, paymentId: randomUUID(), status: 'pending', checkoutToken };
 const sessionPath = '/api/internal/payment-sessions';
+const refundPath = `/api/internal/payments/${session.paymentId}/refunds`;
+const refundInput = { bookingId: input.bookingId, reason: 'Khách hủy vé' };
+const refundAuthorization = `Bearer ${await signToken('cinema-payment', 'payments:refund')}`;
 const checkoutPath = `/api/checkout/${checkoutToken}`;
 
 function setup({ status = 'pending' } = {}) {
@@ -31,6 +34,12 @@ function setup({ status = 'pending' } = {}) {
     createSession: vi.fn().mockResolvedValue(session),
     getSession: vi.fn().mockResolvedValue({ ...session, status }),
     finishSession: vi.fn().mockResolvedValue({ ...session, status: 'succeeded' }),
+    refundPayment: vi.fn().mockResolvedValue({
+      paymentId: session.paymentId,
+      bookingId: input.bookingId,
+      status: 'refunded',
+      refundedAt: '2026-12-26T10:00:00.000Z',
+    }),
   };
   const app = createApp({ routes: [[apiBasePath, createPaymentRouter({ store, config })]] });
   return { client: request(app), store };
@@ -39,6 +48,11 @@ function setup({ status = 'pending' } = {}) {
 function createRequest(client) {
   return client.post(sessionPath).set('X-Service-Api-Key', config.PAYMENT_API_KEY)
     .set('Authorization', authorization).set('Idempotency-Key', 'test:payment:01');
+}
+
+function refundRequest(client, path = refundPath) {
+  return client.post(path).set('X-Service-Api-Key', config.PAYMENT_API_KEY)
+    .set('Authorization', refundAuthorization).set('Idempotency-Key', 'refund:01');
 }
 
 describe('D3 payment HTTP routes', () => {
@@ -146,5 +160,75 @@ describe('D3 payment HTTP routes', () => {
     await client.post(checkoutPath).set('Origin', 'null').set('Sec-Fetch-Site', 'same-origin')
       .type('form').send({ result: 'succeeded' }).expect(303);
     expect(store.finishSession).toHaveBeenCalledExactlyOnceWith(checkoutToken, 'succeeded');
+  });
+});
+
+describe('Hoàn tiền qua HTTP', () => {
+  it('trả kết quả hoàn tiền và không cho lưu cache', async () => {
+    const { client, store } = setup();
+    const response = await refundRequest(client).send(refundInput).expect(200);
+    expect(store.refundPayment).toHaveBeenCalledExactlyOnceWith(session.paymentId, refundInput);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toEqual({
+      data: {
+        paymentId: session.paymentId,
+        bookingId: input.bookingId,
+        status: 'refunded',
+        refundedAt: '2026-12-26T10:00:00.000Z',
+      },
+    });
+  });
+
+  it('yêu cầu API key, token đúng audience và scope payments:refund', async () => {
+    const { client, store } = setup();
+    await client.post(refundPath).send(refundInput).expect(401);
+    await refundRequest(client).set('X-Service-Api-Key', 'incorrect').send(refundInput).expect(401);
+    await refundRequest(client)
+      .set('Authorization', `Bearer ${await signToken('cinema-notification', 'payments:refund')}`)
+      .send(refundInput).expect(401);
+    const forbidden = await refundRequest(client).set('Authorization', authorization)
+      .send(refundInput).expect(403);
+    expect(forbidden.body.error.code).toBe('FORBIDDEN');
+    expect(store.refundPayment).not.toHaveBeenCalled();
+  });
+
+  it('từ chối Idempotency-Key hoặc body không hợp lệ', async () => {
+    const { client, store } = setup();
+    await client.post(refundPath).set('X-Service-Api-Key', config.PAYMENT_API_KEY)
+      .set('Authorization', refundAuthorization).send(refundInput).expect(400);
+    await refundRequest(client).set('Idempotency-Key', 'contains space').send(refundInput).expect(400);
+    await refundRequest(client).expect(400);
+    for (const change of [
+      { bookingId: 'invalid' }, { reason: '' }, { reason: 'a'.repeat(201) }, { amount: 1000 },
+    ]) {
+      const response = await refundRequest(client).send({ ...refundInput, ...change }).expect(400);
+      expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    }
+    expect(store.refundPayment).not.toHaveBeenCalled();
+    await refundRequest(client).send({ ...refundInput, reason: 'a'.repeat(200) }).expect(200);
+  });
+
+  it('trả 404 khi không có thanh toán khớp và giữ mã lỗi 409 từ store', async () => {
+    const { client, store } = setup();
+    await refundRequest(client, '/api/internal/payments/invalid/refunds').send(refundInput).expect(404);
+    expect(store.refundPayment).not.toHaveBeenCalled();
+
+    store.refundPayment.mockResolvedValueOnce(null);
+    const missing = await refundRequest(client).send(refundInput).expect(404);
+    expect(missing.body.error.code).toBe('NOT_FOUND');
+
+    store.refundPayment.mockRejectedValueOnce(Object.assign(new Error('Không thể hoàn tiền'), {
+      status: 409,
+      code: 'PAYMENT_NOT_REFUNDABLE',
+    }));
+    const conflict = await refundRequest(client).send(refundInput).expect(409);
+    expect(conflict.body.error.code).toBe('PAYMENT_NOT_REFUNDABLE');
+  });
+
+  it('công bố thao tác hoàn tiền trong OpenAPI', async () => {
+    const { client } = setup();
+    const response = await client.get('/api/openapi.json').expect(200);
+    const operation = response.body.paths['/internal/payments/{paymentId}/refunds'].post;
+    expect(Object.keys(operation.responses)).toEqual(['200', '400', '401', '403', '404', '409', '413', '500']);
   });
 });

@@ -99,6 +99,30 @@ export function createPaymentStore(db) {
       return readLockedSession(db, checkoutToken, result);
     },
 
+    async refundPayment(paymentId, { bookingId, reason }) {
+      return db.transaction(async (trx) => {
+        const row = await trx('payment_sessions')
+          .where({ id: paymentId, booking_id: bookingId }).forUpdate().first();
+        if (!row) return null;
+        if (row.status !== 'succeeded') {
+          throw conflict('PAYMENT_NOT_REFUNDABLE', 'Chỉ hoàn tiền được cho thanh toán đã thành công');
+        }
+
+        let refundedAt = row.refunded_at;
+        if (!refundedAt) {
+          refundedAt = await databaseTime(trx);
+          await trx('payment_sessions').where({ id: row.id })
+            .update({ refunded_at: refundedAt, refund_reason: reason });
+        }
+        return {
+          paymentId: row.id,
+          bookingId: row.booking_id,
+          status: 'refunded',
+          refundedAt: refundedAt.toISOString(),
+        };
+      });
+    },
+
     async expirePending() {
       return db.transaction(async (trx) => {
         const now = await databaseTime(trx);

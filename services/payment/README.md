@@ -18,6 +18,7 @@ Payment mặc định chạy ở cổng `4001` và tự tạo schema, chạy mig
 | Endpoint | Hành vi |
 | --- | --- |
 | `POST /api/internal/payment-sessions` | Nhận `bookingId`, `amount` nguyên dương theo VND, `currency: "VND"` và `expiresAt` theo ISO 8601. Bắt buộc có `X-Service-Api-Key`, `Authorization: Bearer <token service>` và `Idempotency-Key`. Trả `201` với `{ data: { paymentId, checkoutUrl, expiresAt } }`. |
+| `POST /api/internal/payments/:paymentId/refunds` | Nhận `bookingId` và `reason` từ 1 đến 200 ký tự, cùng các header như trên. Trả `200` với `{ data: { paymentId, bookingId, status: "refunded", refundedAt } }`. |
 | `GET /api/checkout/:checkoutToken` | Mở trang thanh toán giả lập của phiên tương ứng. |
 | `POST /api/checkout/:checkoutToken` | Nhận form `result=succeeded` hoặc `result=failed` từ trang cùng origin. Trả `303` về URL frontend đã cấu hình, kèm `bookingId`. |
 | `GET /api/openapi.json` | Đặc tả OpenAPI 3.1 của Payment. |
@@ -26,6 +27,8 @@ Payment mặc định chạy ở cổng `4001` và tự tạo schema, chạy mig
 Mở `checkoutUrl` trong response và chọn kết quả giả lập. Payment chỉ chuyển một lần từ `pending` sang `succeeded`, `failed` hoặc `expired`. Sau khi chốt, thao tác lặp giữ nguyên kết quả. Cùng idempotency key và cùng payload trả cùng phiên. Đổi payload với cùng khóa hoặc tạo thêm phiên cho cùng đơn trả `409`.
 
 Bảng `payment_sessions` lưu phiên và bảng `payment_events` lưu sự kiện kết quả. Payment ghi trạng thái cuối và sự kiện trong cùng transaction. Phiên đến hạn được chuyển sang `expired` khi mở checkout hoặc bởi tác vụ định kỳ. Trang frontend nhận lại `bookingId` để tra cứu trạng thái đơn khi luồng đặt vé được tích hợp.
+
+Hoàn tiền là giả lập và không gửi webhook. Mỗi thanh toán `succeeded` được hoàn toàn bộ một lần. Gọi lặp trả cùng kết quả với mọi idempotency key và giữ lý do của lần đầu. Không tìm thấy thanh toán hoặc sai `bookingId` trả `404`. Thanh toán chưa thành công trả `409 PAYMENT_NOT_REFUNDABLE`.
 
 ## Token giữa các service
 
@@ -37,7 +40,7 @@ npm run keys:service
 
 | Service nhận | `aud` | `scope` |
 | --- | --- | --- |
-| Payment | `cinema-payment` | `payments:create` |
+| Payment | `cinema-payment` | `payments:create` hoặc `payments:refund` |
 | Notification | `cinema-notification` | `email:verification` hoặc `email:ticket` |
 
 Thiếu hoặc sai API key, chữ ký, `aud`, hoặc token hết hạn trả `401`. Token hợp lệ nhưng thiếu scope trả `403`. Service chưa có khóa công khai vẫn khởi động và từ chối mọi lời gọi nội bộ.
