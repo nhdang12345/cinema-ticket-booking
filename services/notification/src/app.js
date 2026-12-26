@@ -5,7 +5,10 @@ import helmet from 'helmet';
 import pino from 'pino';
 import pinoHttp from 'pino-http';
 
-export const logger = pino({ level: process.env.NODE_ENV === 'test' ? 'silent' : 'info' });
+export const logger = pino({
+  level: process.env.NODE_ENV === 'test' ? 'silent' : 'info',
+  redact: ['req.headers["x-service-api-key"]', 'req.headers.authorization', 'req.headers["idempotency-key"]'],
+});
 
 /**
  * @param {object} options
@@ -45,8 +48,8 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [] } =
     try {
       if (readinessCheck) await readinessCheck();
       res.json({ status: 'ready', service: serviceName });
-    } catch (err) {
-      req.log.warn({ err }, 'Readiness check failed');
+    } catch {
+      req.log.warn('Readiness check failed');
       res.status(503).json({ status: 'unavailable', service: serviceName });
     }
   });
@@ -63,7 +66,10 @@ export function createApp({ serviceName = 'api', readinessCheck, routes = [] } =
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     const status = err.status ?? err.statusCode ?? 500;
-    if (status >= 500) req.log?.error({ err }, 'Unhandled error');
+    if (status >= 500) req.log?.error({ status }, 'Unhandled error');
+    if (err.type === 'entity.parse.failed') {
+      return res.status(400).json({ error: { code: 'VALIDATION_ERROR', message: 'JSON không hợp lệ' } });
+    }
     const isClientError = status < 500;
     res.status(status).json({
       error: {
