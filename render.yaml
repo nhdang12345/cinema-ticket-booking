@@ -16,6 +16,8 @@ envVarGroups:
       # Dùng chung giữa payment (ký) và api (xác minh) nên phải nằm trong group
       - key: PAYMENT_WEBHOOK_SECRET
         generateValue: true
+      - key: NOTIFICATION_API_KEY
+        generateValue: true
 
 services:
   - type: web
@@ -83,8 +85,6 @@ services:
         fromDatabase:
           name: cinema-db
           property: connectionString
-      - key: NOTIFICATION_API_KEY
-        generateValue: true
       # TODO: chưa có SMTP thật. Service khởi động được nhưng gửi mail sẽ lỗi.
       - key: SMTP_HOST
         value: smtp.invalid

@@ -33,7 +33,7 @@ Core gửi `X-Service-Api-Key` với giá trị `NOTIFICATION_API_KEY`, cùng `I
   "recipient": "guest@example.test",
   "data": {
     "fullName": "Nguyễn Minh",
-    "verificationUrl": "http://localhost:5173/verify-email?token=demo-token"
+    "verificationUrl": "http://localhost:5173/verify-email#token=demo-token"
   }
 }
 ```
