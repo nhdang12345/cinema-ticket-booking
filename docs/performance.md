@@ -36,3 +36,24 @@ của TV3, chưa nằm trong B7.
 
 Cuối kỳ sẽ đo lại Lighthouse trên production khi đã đủ luồng đặt vé và tổng hợp cả
 hai phần vào báo cáo.
+
+## Đo tải API (E11)
+
+Đo bằng autocannon trên Docker Compose với dữ liệu mẫu, mỗi mức 10 giây sau 2 giây làm nóng.
+Máy đo: 12th Gen Intel(R) Core(TM) i5-12450HX, RAM 12 GB, Windows, ngày 26/12/2026. Rate limit được nâng bằng
+`docker-compose.perf.yml`. Chạy lại bằng `npm run perf:load`.
+
+| API | Kết nối | Request/giây | P50 (ms) | P97.5 (ms) | P99 (ms) | Lỗi | Mục tiêu P97.5 | Kết quả |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Lịch chiếu | 10 | 545 | 17 | 27 | 33 | 0 | < 200 ms | Đạt |
+| Lịch chiếu | 50 | 641 | 75 | 97 | 109 | 0 | < 200 ms | Đạt |
+| Lịch chiếu theo rạp | 10 | 584 | 16 | 30 | 34 | 0 | < 200 ms | Đạt |
+| Lịch chiếu theo rạp | 50 | 611 | 77 | 135 | 204 | 0 | < 200 ms | Đạt |
+| Trạng thái ghế | 10 | 545 | 17 | 26 | 29 | 0 | < 100 ms | Đạt |
+| Trạng thái ghế | 50 | 576 | 83 | 110 | 114 | 0 | < 100 ms | Không đạt |
+
+- Ở 10 kết nối, cả ba API đều dưới mục tiêu và không có lỗi.
+- Từ 10 lên 50 kết nối, thông lượng gần như không tăng (khoảng 550–640 request/giây), nên
+  độ trễ tăng chủ yếu do request phải xếp hàng. API trạng thái ghế vượt mục tiêu 10 ms ở mức này.
+- Bộ tạo tải, API và PostgreSQL chạy chung một máy, API chỉ có một tiến trình, nên số đo
+  không đại diện cho production.
