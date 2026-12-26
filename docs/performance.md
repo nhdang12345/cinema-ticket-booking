@@ -1,3 +1,20 @@
+# Hiệu năng
+
+## Frontend (E10)
+
+### Kích thước bundle (gzip)
+
+| Chunk | Trước | Sau |
+|---|---|---|
+| `index` | 151.44 kB | 17.20 kB |
+| `react` | – | 101.00 kB |
+| `ui` | – | 25.15 kB |
+| `query` | – | 8.83 kB |
+| **Tổng JS ban đầu** | **151.44 kB** | **152.18 kB** |
+
+Tổng gần như không đổi và dưới mục tiêu 250 KB. Tách chunk giúp trình duyệt giữ cache
+thư viện khi chỉ code ứng dụng thay đổi.
+
 ### Lighthouse trang chủ (PageSpeed Insights, bản production trên Vercel)
 
 | Chỉ số | Trước (Mobile) | Sau (Mobile) | Sau (Desktop) |
@@ -31,8 +48,8 @@ chống N+1, connection pool và `statement_timeout`.
 | API danh sách (50 000 suất) | P95 cao nhất 24.81 ms; số query không tăng theo pageSize | [docs/tv2/performance.md](tv2/performance.md) | TV2 |
 
 Số đo backend là đo local tuần tự (loopback, không qua proxy Render/Vercel, không tải
-đồng thời), ngày 11/12/2026. Mục tiêu API trạng thái ghế < 100 ms thuộc phần đặt vé
-của TV3, chưa nằm trong B7.
+đồng thời), ngày 11/12/2026. API trạng thái ghế (mục tiêu < 100 ms) không thuộc B7, kết quả
+đo nằm ở mục [Đo tải API (E11)](#đo-tải-api-e11).
 
 Cuối kỳ sẽ đo lại Lighthouse trên production khi đã đủ luồng đặt vé và tổng hợp cả
 hai phần vào báo cáo.
@@ -54,6 +71,7 @@ Máy đo: 12th Gen Intel(R) Core(TM) i5-12450HX, RAM 12 GB, Windows, ngày 26/12
 
 - Ở 10 kết nối, cả ba API đều dưới mục tiêu và không có lỗi.
 - Từ 10 lên 50 kết nối, thông lượng gần như không tăng (khoảng 550–640 request/giây), nên
-  độ trễ tăng chủ yếu do request phải xếp hàng. API trạng thái ghế vượt mục tiêu 10 ms ở mức này.
+  độ trễ tăng chủ yếu do request phải xếp hàng. Ở mức này, API trạng thái ghế có P97.5 là
+  110 ms, cao hơn mục tiêu 100 ms.
 - Bộ tạo tải, API và PostgreSQL chạy chung một máy, API chỉ có một tiến trình, nên số đo
   không đại diện cho production.
