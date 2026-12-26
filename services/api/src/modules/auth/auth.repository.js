@@ -65,5 +65,130 @@ export function createAuthRepository(db) {
         .whereNull('revoked_at')
         .update({ revoked_at: revokedAt });
     },
+
+    async findUserByIdForUpdate(id, trx) {
+      return trx('users').where({ id }).forUpdate().first();
+    },
+
+    async insertEmailVerification({ userId, tokenHash, ttlHours }, trx = db) {
+      const [row] = await trx('email_verifications')
+        .insert({
+          user_id: userId,
+          token_hash: tokenHash,
+          expires_at: trx.raw("NOW() + (? * INTERVAL '1 hour')", [ttlHours]),
+        })
+        .returning('*');
+      return row;
+    },
+
+    async findEmailVerificationByHash(tokenHash, trx = db) {
+      return trx('email_verifications').where({ token_hash: tokenHash }).first();
+    },
+
+    async findEmailVerificationByHashForUpdate(tokenHash, trx) {
+      return trx('email_verifications').where({ token_hash: tokenHash }).forUpdate().first();
+    },
+
+    async hasRecentEmailVerification(userId, cooldownSeconds, trx) {
+      const row = await trx('email_verifications')
+        .where({ user_id: userId })
+        .whereRaw("created_at > NOW() - (? * INTERVAL '1 second')", [cooldownSeconds])
+        .first('id');
+      return Boolean(row);
+    },
+
+    async countEmailVerificationsInLastHour(userId, trx) {
+      const row = await trx('email_verifications')
+        .where({ user_id: userId })
+        .whereRaw("created_at > NOW() - INTERVAL '1 hour'")
+        .count('id as total')
+        .first();
+      return Number(row?.total ?? 0);
+    },
+
+    async isEmailVerificationValid(id, trx) {
+      const row = await trx('email_verifications')
+        .where({ id })
+        .whereNull('used_at')
+        .whereNull('revoked_at')
+        .whereRaw('expires_at > NOW()')
+        .first('id');
+      return Boolean(row);
+    },
+
+    async markEmailVerificationUsed(id, trx) {
+      return trx('email_verifications').where({ id }).update({ used_at: trx.fn.now() });
+    },
+
+    async revokePendingEmailVerifications(userId, trx) {
+      return trx('email_verifications')
+        .where({ user_id: userId })
+        .whereNull('used_at')
+        .whereNull('revoked_at')
+        .update({ revoked_at: trx.fn.now() });
+    },
+
+    async markUserEmailVerified(userId, trx) {
+      return trx('users')
+        .where({ id: userId })
+        .update({
+          email_verified_at: trx.raw('COALESCE(email_verified_at, NOW())'),
+          updated_at: trx.fn.now(),
+        });
+    },
+
+    async revokeUserRefreshTokens(userId, trx) {
+      return trx('refresh_tokens')
+        .where({ user_id: userId })
+        .whereNull('revoked_at')
+        .update({ revoked_at: trx.fn.now() });
+    },
+
+    async updatePasswordHash(userId, passwordHash, trx) {
+      return trx('users')
+        .where({ id: userId })
+        .update({
+          password_hash: passwordHash,
+          updated_at: trx.fn.now(),
+        });
+    },
+
+    async markUserLocked(userId, trx) {
+      return trx('users')
+        .where({ id: userId })
+        .whereNull('locked_at')
+        .update({
+          locked_at: trx.fn.now(),
+          updated_at: trx.fn.now(),
+        });
+    },
+
+    async listUsers({ page, pageSize }) {
+      const rows = await db('users')
+        .select(
+          'id', 'email', 'full_name', 'phone', 'role', 'cinema_id', 'email_verified_at', 'created_at', 'updated_at',
+        )
+        .orderBy('created_at', 'desc')
+        .orderBy('id', 'asc')
+        .limit(pageSize)
+        .offset((page - 1) * pageSize);
+
+      const { total } = await db('users').count({ total: 'id' }).first();
+
+      return { rows, total: Number(total) };
+    },
+
+    async updateUserAccess(userId, { role, cinemaId }, trx) {
+      const [user] = await trx('users')
+        .where({ id: userId })
+        .update({
+          role,
+          cinema_id: cinemaId,
+          updated_at: trx.fn.now(),
+        })
+        .returning('*');
+
+      return user;
+    },
   };
 }

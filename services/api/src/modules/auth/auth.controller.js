@@ -63,10 +63,76 @@ export function createAuthController(service, config) {
       }
     },
 
+    async verifyEmail(req, res, next) {
+      try {
+        const result = await service.verifyEmail(req.valid.body.token);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async resendVerification(req, res, next) {
+      try {
+        const result = await service.resendVerification(req.valid.body.email);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
     async me(req, res, next) {
       try {
         const result = await service.getMe(req.user.id);
         return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async logoutAll(req, res, next) {
+      try {
+        await service.logoutAll(req.auth.userId);
+        res.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+        return res.status(204).send();
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async changePassword(req, res, next) {
+      try {
+        await service.changePassword(req.auth.userId, req.valid.body);
+        res.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+        return res.status(204).send();
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async listUsers(req, res, next) {
+      try {
+        const result = await service.listUsers(req.valid.query);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async updateUserAccess(req, res, next) {
+      try {
+        const { userId } = req.valid.params;
+        const result = await service.updateUserAccess(userId, req.valid.body);
+        return res.status(200).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async lockUser(req, res, next) {
+      try {
+        await service.lockUser(req.valid.params.userId, req.auth.userId);
+        return res.status(204).send();
       } catch (err) {
         return next(err);
       }

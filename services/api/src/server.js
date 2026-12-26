@@ -4,7 +4,7 @@ import { API_BASE_PATH } from './api-path.js';
 import { createDb } from './db.js';
 import { createAuthenticate } from './middlewares/auth.js';
 import { createRateLimiters } from './middlewares/security.js';
-import { createAuthRouter } from './modules/auth/auth.routes.js';
+import { createAuthRouters } from './modules/auth/auth.routes.js';
 import { createCinemaRouter } from './modules/cinemas/router.js';
 import { createCatalogRouter } from './modules/catalog/router.js';
 import { createShowtimeRouter } from './modules/showtimes/router.js';
@@ -14,15 +14,17 @@ import { createOpenApiRouter } from './openapi-router.js';
 
 const config = loadEnv();
 const db = createDb(config.NODE_ENV, config.DATABASE_URL);
-const { loginLimiter } = createRateLimiters(config);
+const { loginLimiter, resendLimiter } = createRateLimiters(config);
+const { authRouter, adminRouter } = createAuthRouters({ db, config, loginLimiter, resendLimiter, logger });
 
 const app = createApp({
   serviceName: 'api',
   readinessCheck: () => db.raw('select 1'),
   config,
   routes: [
-    [`${API_BASE_PATH}/auth`, createAuthRouter({ db, config, loginLimiter })],
+    [`${API_BASE_PATH}/auth`, authRouter],
     [`${API_BASE_PATH}/admin`, createAuthenticate(config)],
+    [`${API_BASE_PATH}/admin`, adminRouter],
     [API_BASE_PATH, createOpenApiRouter()],
     [API_BASE_PATH, createCinemaRouter({ db })],
     [API_BASE_PATH, createCatalogRouter({ db })],

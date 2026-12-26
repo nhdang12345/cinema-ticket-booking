@@ -37,6 +37,10 @@ services:
       JWT_ISSUER: ${JWT_ISSUER}
       JWT_AUDIENCE: ${JWT_AUDIENCE}
       CORS_ORIGINS: ${CORS_ORIGINS}
+      NOTIFICATION_SERVICE_URL: http://notification:4002
+      NOTIFICATION_API_KEY: ${NOTIFICATION_API_KEY:-}
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:8080}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
       SEED_ON_START: ${SEED_ON_START:-true}
     ports:
       - '${API_PORT:-4000}:4000'
@@ -68,11 +72,12 @@ services:
     environment:
       PORT: 4002
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/cinema_notification
+      NOTIFICATION_API_KEY: ${NOTIFICATION_API_KEY}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       MAIL_FROM: ${MAIL_FROM}
     ports:
-      - '${NOTIFICATION_PORT:-4002}:4002'
+      - '127.0.0.1:${NOTIFICATION_PORT:-4002}:4002'
     depends_on:
       db:
         condition: service_healthy

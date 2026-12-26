@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { SignJWT } from 'jose';
 
+
 export const REFRESH_TOKEN_BYTES = 48;
 
 /**
@@ -31,9 +32,15 @@ export function generateRefreshToken() {
 }
 
 /**
- * Băm refresh token bằng SHA-256 (hex 64 ký tự) để lưu trong CSDL.
+ * Băm refresh token hoặc token xác thực email bằng SHA-256 để lưu trong CSDL.
  * @param {string} rawToken
  */
-export function hashRefreshToken(rawToken) {
+export function hashToken(rawToken) {
   return createHash('sha256').update(rawToken, 'utf8').digest('hex');
+}
+
+export const EMAIL_VERIFICATION_BYTES = 32;
+
+export function generateVerificationToken() {
+  return randomBytes(EMAIL_VERIFICATION_BYTES).toString('base64url');
 }

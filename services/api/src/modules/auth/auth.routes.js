@@ -1,20 +1,38 @@
 import { Router } from 'express';
-import { createAuthenticate } from '../../middlewares/auth.js';
+import { authorize, createAuthenticate } from '../../middlewares/auth.js';
 import { noStore, requireAllowedOrigin } from '../../middlewares/security.js';
 import { validate } from '../../middlewares/validate.js';
 import { createAuthController } from './auth.controller.js';
+import { createAuthMailer } from './auth.mailer.js';
 import { createAuthRepository } from './auth.repository.js';
-import { loginSchema, registerSchema } from './auth.schemas.js';
+import {
+  changePasswordSchema,
+  listUsersQuerySchema,
+  lockUserParamsSchema,
+  loginSchema,
+  registerSchema,
+  resendVerificationSchema,
+  updateUserAccessSchema,
+  verifyEmailSchema,
+} from './auth.schemas.js';
 import { createAuthService } from './auth.service.js';
 
 /**
- * Tạo router /api/auth.
- * @param {{ db: import('knex').Knex, config: any, loginLimiter?: import('express').RequestHandler }} deps
+ * Tạo router /api/auth và /api/admin dùng chung Auth service.
+ * @param {{
+ *   db: import('knex').Knex,
+ *   config: any,
+ *   loginLimiter?: import('express').RequestHandler,
+ *   resendLimiter?: import('express').RequestHandler,
+ *   mailer?: ReturnType<typeof createAuthMailer>,
+ *   logger?: any,
+ * }} deps
  */
-export function createAuthRouter({ db, config, loginLimiter }) {
+export function createAuthRouters({ db, config, loginLimiter, resendLimiter, mailer, logger }) {
   const router = Router();
   const repo = createAuthRepository(db);
-  const service = createAuthService({ db, repo, config });
+  const authMailer = mailer ?? createAuthMailer({ config, logger });
+  const service = createAuthService({ db, repo, config, mailer: authMailer, logger });
   const controller = createAuthController(service, config);
 
   const authenticate = createAuthenticate(config);
@@ -23,6 +41,18 @@ export function createAuthRouter({ db, config, loginLimiter }) {
   router.use(noStore);
 
   router.post('/register', validate({ body: registerSchema }), controller.register);
+  router.post('/verify-email', validate({ body: verifyEmailSchema }), controller.verifyEmail);
+
+  if (resendLimiter) {
+    router.post(
+      '/resend-verification',
+      resendLimiter,
+      validate({ body: resendVerificationSchema }),
+      controller.resendVerification,
+    );
+  } else {
+    router.post('/resend-verification', validate({ body: resendVerificationSchema }), controller.resendVerification);
+  }
 
   if (loginLimiter) {
     router.post('/login', loginLimiter, validate({ body: loginSchema }), controller.login);
@@ -34,5 +64,49 @@ export function createAuthRouter({ db, config, loginLimiter }) {
   router.post('/logout', checkOrigin, controller.logout);
   router.get('/me', authenticate, controller.me);
 
-  return router;
+  router.post('/logout-all', checkOrigin, authenticate, controller.logoutAll);
+
+  router.post(
+    '/change-password',
+    checkOrigin,
+    authenticate,
+    validate({ body: changePasswordSchema }),
+    controller.changePassword,
+  );
+
+  const adminRouter = Router();
+  adminRouter.get(
+    '/users',
+    noStore,
+    authorize('admin'),
+    validate({ query: listUsersQuerySchema }),
+    controller.listUsers,
+  );
+
+  adminRouter.patch(
+    '/users/:userId/access',
+    noStore,
+    checkOrigin,
+    authorize('admin'),
+    validate({
+      params: lockUserParamsSchema,
+      body: updateUserAccessSchema,
+    }),
+    controller.updateUserAccess,
+  );
+
+  adminRouter.patch(
+    '/users/:userId/lock',
+    noStore,
+    checkOrigin,
+    authorize('admin'),
+    validate({ params: lockUserParamsSchema }),
+    controller.lockUser,
+  );
+
+  return { authRouter: router, adminRouter };
+}
+
+export function createAuthRouter(options) {
+  return createAuthRouters(options).authRouter;
 }

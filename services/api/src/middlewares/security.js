@@ -48,19 +48,20 @@ export function createCorsMiddleware(allowedOrigins) {
 }
 
 /**
- * Tạo các rate limiter toàn cục và cho endpoint đăng nhập (chỉ đếm lần thất bại).
+ * Tạo các rate limiter toàn cục, đăng nhập (chỉ đếm lần thất bại) và gửi lại email xác thực.
  * @param {{
  *   RATE_LIMIT_WINDOW_MS: number,
  *   RATE_LIMIT_MAX: number,
  *   AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: number,
  *   AUTH_LOGIN_RATE_LIMIT_MAX: number,
+ *   AUTH_RESEND_RATE_LIMIT_WINDOW_MS: number,
+ *   AUTH_RESEND_RATE_LIMIT_MAX: number,
  * }} config
  */
 export function createRateLimiters(config) {
   const globalLimiter = rateLimit({
     windowMs: config.RATE_LIMIT_WINDOW_MS,
     limit: config.RATE_LIMIT_MAX,
-    skip: (req) => req.path.startsWith('/health'),
     standardHeaders: true,
     legacyHeaders: false,
     handler: (req, res) => {
@@ -89,5 +90,20 @@ export function createRateLimiters(config) {
     },
   });
 
-  return { globalLimiter, loginLimiter };
+  const resendLimiter = rateLimit({
+    windowMs: config.AUTH_RESEND_RATE_LIMIT_WINDOW_MS,
+    limit: config.AUTH_RESEND_RATE_LIMIT_MAX,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Bạn yêu cầu gửi lại email quá nhiều lần, vui lòng thử lại sau',
+        },
+      });
+    },
+  });
+
+  return { globalLimiter, loginLimiter, resendLimiter };
 }
