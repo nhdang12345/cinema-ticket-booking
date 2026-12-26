@@ -56,6 +56,9 @@ services:
     environment:
       PORT: 4001
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/cinema_payment
+      PAYMENT_API_KEY: ${PAYMENT_API_KEY:-}
+      PAYMENT_PUBLIC_URL: ${PAYMENT_PUBLIC_URL:-http://localhost:4001}
+      PAYMENT_RETURN_URL: ${PAYMENT_RETURN_URL:-http://localhost:8080/booking/payment-result}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET}
       CORE_WEBHOOK_URL: http://api:4000/api/payments/webhook
     ports:
