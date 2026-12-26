@@ -21,6 +21,16 @@ Cần file `.env` (copy từ `.env.example`) có `DATABASE_URL_TEST` trỏ tới
 | `flow4-guest-booking.spec.js` | Khách vãng lai đặt vé | TV3 |
 | `flow5-showtime-ops.spec.js` | Vận hành suất chiếu | TV2 + TV3 |
 
+## Luồng đặt vé (3 và 4)
+
+`booking-helpers.js` có các bước dùng chung và fixture `showtime`: mỗi test nhận một suất chưa ai đặt trong `cinema_test`,
+dùng xong thì nhả ghế và trả lại giờ chiếu. Muốn dùng fixture này thì import `test` từ `booking-helpers.js`.
+
+- Email vé đọc qua API của Mailpit (`E2E_MAILPIT_URL`, mặc định `http://localhost:8025`).
+- Token QR không có trong API nên được tính lại từ ID vé; `JWT_ACCESS_SECRET` phải trùng với service api.
+- Mỗi lần chạy đủ hai project gửi khoảng 20 yêu cầu giữ ghế/đặt vé, giới hạn mặc định là 30 yêu cầu/15 phút mỗi IP.
+  Chạy lại liên tục sẽ gặp lỗi 429: đợi hết 15 phút hoặc chỉ chạy test cần xem (`-g`).
+
 ## Mẫu
 
 ```js

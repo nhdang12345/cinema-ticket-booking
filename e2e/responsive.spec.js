@@ -14,7 +14,10 @@ const PAGES = [
   { name: 'trang 404', path: '/khong-ton-tai', widths: CUSTOMER_WIDTHS },
   { name: 'hồ sơ', path: '/profile', widths: CUSTOMER_WIDTHS, role: 'customer' },
   { name: 'đổi mật khẩu', path: '/change-password', widths: CUSTOMER_WIDTHS, role: 'customer' },
+  { name: 'tra cứu vé', path: '/tickets/lookup', widths: CUSTOMER_WIDTHS },
+  { name: 'vé của tôi', path: '/me/bookings', widths: CUSTOMER_WIDTHS, role: 'customer' },
   { name: 'tổng quan quản trị', path: '/admin', widths: ADMIN_WIDTHS, role: 'admin' },
+  { name: 'soát vé', path: '/admin/check-in', widths: ADMIN_WIDTHS, role: 'staff' },
 ];
 
 /** Các phần tử tràn ra ngoài mép phải, để biết ngay cần sửa chỗ nào. Mảng rỗng là đạt. */

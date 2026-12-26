@@ -9,3 +9,6 @@ services:
       # E2E cố tình đăng nhập sai và có thể chạy nhiều lượt liền nhau.
       # Rate limit 429 đã có integration test riêng ở services/api.
       AUTH_LOGIN_RATE_LIMIT_MAX: 100
+      # Mọi test chung một IP và có thể chạy lại, nên nới hạn mức theo IP.
+      SEAT_HOLD_RATE_LIMIT_MAX: 200
+      BOOKING_LOOKUP_RATE_LIMIT_MAX: 200
