@@ -6,3 +6,6 @@ services:
   api:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/cinema_test
+      # E2E cố tình đăng nhập sai và có thể chạy nhiều lượt liền nhau.
+      # Rate limit 429 đã có integration test riêng ở services/api.
+      AUTH_LOGIN_RATE_LIMIT_MAX: 100
