@@ -75,6 +75,11 @@ export default function CustomerLayout() {
                     <Link to="/admin">Quản trị</Link>
                   </Button>
                 )}
+                {user.role === 'customer' && (
+                  <Button asChild variant="ghost" size="sm">
+                    <Link to="/me/bookings">Vé của tôi</Link>
+                  </Button>
+                )}
                 <Link to="/profile" className="hidden truncate text-sm hover:underline md:inline">
                   {user.fullName}
                 </Link>

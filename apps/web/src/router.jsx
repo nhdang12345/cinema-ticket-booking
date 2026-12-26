@@ -21,8 +21,11 @@ export const router = createBrowserRouter([
       { path: 'change-password', lazy: page(() => import('./pages/auth/ChangePasswordPage.jsx')) },
       // TV2: { path: 'movies', lazy: page(() => import('./pages/movies/MovieListPage.jsx')) },
       // TV2: { path: 'showtimes', lazy: page(() => import('./pages/showtimes/ShowtimesPage.jsx')) },
-      // TV3: { path: 'booking/:showtimeId', lazy: page(() => import('./pages/booking/BookingPage.jsx')) },
-      // TV3: { path: 'tickets/lookup', lazy: page(() => import('./pages/booking/TicketLookupPage.jsx')) },
+      { path: 'booking/payment-result', lazy: page(() => import('./pages/booking/PaymentResultPage.jsx')) },
+      { path: 'booking/:showtimeId', lazy: page(() => import('./pages/booking/BookingPage.jsx')) },
+      { path: 'tickets/lookup', lazy: page(() => import('./pages/tickets/TicketLookupPage.jsx')) },
+      { path: 'me/bookings', lazy: page(() => import('./pages/tickets/MyBookingsPage.jsx')) },
+      { path: 'me/bookings/:bookingId', lazy: page(() => import('./pages/tickets/MyBookingDetailPage.jsx')) },
 
       { path: '*', lazy: page(() => import('./pages/NotFoundPage.jsx')) },
     ],
@@ -40,7 +43,7 @@ export const router = createBrowserRouter([
       // TV2: { path: 'movies', lazy: page(() => import('./pages/admin/MoviesPage.jsx')) },
       // TV2: { path: 'showtimes', lazy: page(() => import('./pages/admin/ShowtimesPage.jsx')) },
       // TV2: { path: 'pricing', lazy: page(() => import('./pages/admin/PricingPage.jsx')) },
-      // TV3: { path: 'check-in', lazy: page(() => import('./pages/admin/CheckInPage.jsx')) },
+      { path: 'check-in', lazy: page(() => import('./pages/admin/CheckInPage.jsx')) },
     ],
   },
 ]);

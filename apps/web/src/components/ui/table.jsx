@@ -5,12 +5,17 @@ import { cn } from "cn"
 
 function Table({
   className,
+  label,
   ...props
 }) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      // Nhận focus để cuộn ngang được bằng bàn phím trên màn hình hẹp.
+      tabIndex={0}
+      role={label ? "region" : undefined}
+      aria-label={label}
+      className="relative w-full overflow-x-auto outline-none focus-visible:ring-3 focus-visible:ring-inset focus-visible:ring-ring"
     >
       <table
         data-slot="table"

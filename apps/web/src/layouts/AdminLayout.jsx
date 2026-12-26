@@ -16,7 +16,7 @@ export const ADMIN_NAV = [
   { to: '/admin/showtimes', label: 'Suất chiếu', roles: ['admin', 'manager'] },
   { to: '/admin/pricing', label: 'Bảng giá & combo', roles: ['admin'] },
   { to: '/admin/users', label: 'Người dùng', roles: ['admin'] },
-  { to: '/admin/check-in', label: 'Soát vé', roles: ['staff', 'manager'] },
+  { to: '/admin/check-in', label: 'Soát vé', roles: ['staff', 'manager', 'admin'] },
 ];
 
 function navClass({ isActive }) {
