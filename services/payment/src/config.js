@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { servicePublicKey } from './service-auth.js';
 
 const httpUrl = z.url({ protocol: /^https?$/ });
 const schema = z.object({
@@ -9,6 +10,7 @@ const schema = z.object({
     (value) => value === '' ? undefined : value,
     z.string().min(32).optional(),
   ),
+  SERVICE_AUTH_PUBLIC_KEY: servicePublicKey,
   PAYMENT_PUBLIC_URL: httpUrl.default('http://localhost:4001'),
   PAYMENT_RETURN_URL: httpUrl.default('http://localhost:5173/booking/payment-result'),
   PAYMENT_WEBHOOK_SECRET: z.string().min(16),

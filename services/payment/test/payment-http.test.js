@@ -1,10 +1,16 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
+import { SignJWT } from 'jose';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { apiBasePath, createPaymentRouter } from '../src/router.js';
 
+const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+const signToken = (audience, scope) => new SignJWT({ scope }).setProtectedHeader({ alg: 'EdDSA' })
+  .setIssuer('cinema-core').setAudience(audience).setIssuedAt().setExpirationTime('60s').sign(privateKey);
+const authorization = `Bearer ${await signToken('cinema-payment', 'payments:create')}`;
 const config = {
+  SERVICE_AUTH_PUBLIC_KEY: publicKey,
   PAYMENT_API_KEY: 'payment-example-key-for-unit-test',
   PAYMENT_PUBLIC_URL: 'https://payment.example.test',
   PAYMENT_RETURN_URL: 'https://cinema.example.test/payment/result',
@@ -32,7 +38,7 @@ function setup({ status = 'pending' } = {}) {
 
 function createRequest(client) {
   return client.post(sessionPath).set('X-Service-Api-Key', config.PAYMENT_API_KEY)
-    .set('Idempotency-Key', 'test:payment:01');
+    .set('Authorization', authorization).set('Idempotency-Key', 'test:payment:01');
 }
 
 describe('D3 payment HTTP routes', () => {
@@ -55,10 +61,23 @@ describe('D3 payment HTTP routes', () => {
     await client.post(sessionPath).send(input).expect(401);
     await createRequest(client).set('X-Service-Api-Key', 'incorrect').send(input).expect(401);
     await client.post(sessionPath).set('X-Service-Api-Key', config.PAYMENT_API_KEY)
-      .send(input).expect(400);
+      .set('Authorization', authorization).send(input).expect(400);
     await createRequest(client).set('Idempotency-Key', 'contains space').send(input).expect(400);
     await createRequest(client).send({ ...input, amount: 12.5 }).expect(400);
     await createRequest(client).send({ ...input, currency: 'USD' }).expect(400);
+    expect(store.createSession).not.toHaveBeenCalled();
+  });
+
+  it('requires a service token for this audience and scope', async () => {
+    const { client, store } = setup();
+    await client.post(sessionPath).set('X-Service-Api-Key', config.PAYMENT_API_KEY)
+      .set('Idempotency-Key', 'test:payment:01').send(input).expect(401);
+    const send = async (audience, scope) => createRequest(client)
+      .set('Authorization', `Bearer ${await signToken(audience, scope)}`).send(input);
+    expect((await send('cinema-notification', 'payments:create')).status).toBe(401);
+    const forbidden = await send('cinema-payment', 'payments:refund');
+    expect(forbidden.status).toBe(403);
+    expect(forbidden.body.error.code).toBe('FORBIDDEN');
     expect(store.createSession).not.toHaveBeenCalled();
   });
 

@@ -1,10 +1,12 @@
 import { z } from 'zod';
+import { servicePublicKey } from './service-auth.js';
 
 const schema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(4002),
   DATABASE_URL: z.url({ protocol: /^postgres(?:ql)?$/ }),
   NOTIFICATION_API_KEY: z.string().min(32),
+  SERVICE_AUTH_PUBLIC_KEY: servicePublicKey,
   SMTP_HOST: z.string().min(1),
   SMTP_PORT: z.coerce.number().int().positive(),
   MAIL_FROM: z.string().min(1),

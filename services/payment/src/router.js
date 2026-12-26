@@ -1,20 +1,18 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import express, { Router } from 'express';
 import helmet from 'helmet';
 import { renderCheckout } from './checkout-page.js';
 import {
   apiBasePath,
-  apiKeyHeader,
   buildPaymentOpenApi,
   checkoutPath,
   idempotencyHeader,
   paymentSessionsPath,
 } from './openapi.js';
 import { checkoutResult, checkoutToken, createPaymentRequest, idempotencyKey } from './payment-schema.js';
+import { createServiceAuth } from './service-auth.js';
 
 export { apiBasePath };
 
-const digest = (key) => createHash('sha256').update(key).digest();
 const checkoutRoute = `${checkoutPath}/:checkoutToken`;
 const formType = 'application/x-www-form-urlencoded';
 
@@ -38,7 +36,11 @@ export function createPaymentRouter({ store, config }) {
   const spec = buildPaymentOpenApi();
   const publicOrigin = new URL(config.PAYMENT_PUBLIC_URL).origin;
   const returnDestination = new URL(config.PAYMENT_RETURN_URL);
-  const keyDigest = config.PAYMENT_API_KEY ? digest(config.PAYMENT_API_KEY) : null;
+  const authenticate = createServiceAuth({
+    apiKey: config.PAYMENT_API_KEY,
+    publicKey: config.SERVICE_AUTH_PUBLIC_KEY,
+    audience: 'cinema-payment',
+  });
 
   function returnUrl({ bookingId }) {
     const url = new URL(returnDestination);
@@ -49,9 +51,10 @@ export function createPaymentRouter({ store, config }) {
   router.get('/openapi.json', (_req, res) => res.json(spec));
   router.post(paymentSessionsPath, async (req, res) => {
     res.set('Cache-Control', 'no-store');
-    const supplied = req.get(apiKeyHeader);
-    if (!keyDigest || !supplied || !timingSafeEqual(keyDigest, digest(supplied))) {
-      return replyError(res, 401, 'UNAUTHORIZED', 'API key không hợp lệ');
+    const scopes = await authenticate(req);
+    if (!scopes) return replyError(res, 401, 'UNAUTHORIZED', 'Thông tin xác thực service không hợp lệ');
+    if (!scopes.has('payments:create')) {
+      return replyError(res, 403, 'FORBIDDEN', 'Token không có quyền tạo phiên thanh toán');
     }
 
     const key = idempotencyKey.safeParse(req.get(idempotencyHeader));

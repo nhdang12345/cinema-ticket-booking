@@ -1,10 +1,10 @@
 import { z } from 'zod';
 import { checkoutResult, checkoutToken, createPaymentRequest, idempotencyKey, paymentCreated } from './payment-schema.js';
+import { apiKeyHeader } from './service-auth.js';
 
 export const apiBasePath = '/api';
 export const paymentSessionsPath = '/internal/payment-sessions';
 export const checkoutPath = '/checkout';
-export const apiKeyHeader = 'X-Service-Api-Key';
 export const idempotencyHeader = 'Idempotency-Key';
 
 function toJsonSchema(schema) {
@@ -30,13 +30,14 @@ export function buildPaymentOpenApi() {
         post: {
           operationId: 'createPaymentSession',
           summary: 'Tạo hoặc đọc lại phiên thanh toán giả lập',
-          security: [{ serviceApiKey: [] }],
+          security: [{ serviceApiKey: [], serviceToken: [] }],
           parameters: [{ in: 'header', name: idempotencyHeader, required: true, schema: toJsonSchema(idempotencyKey) }],
           requestBody: { required: true, content: json(createPaymentRequest) },
           responses: {
             201: { description: 'Phiên thanh toán', content: json(paymentCreated) },
             400: errorResponse('Phiên yêu cầu hoặc Idempotency-Key không hợp lệ'),
-            401: errorResponse('Thiếu hoặc sai API key'),
+            401: errorResponse('API key hoặc token service không hợp lệ'),
+            403: errorResponse('Token thiếu scope payments:create'),
             409: errorResponse('Khóa gửi lặp có dữ liệu khác, đơn đã có phiên hoặc đã quá hạn thanh toán'),
             413: errorResponse('Body vượt kích thước cho phép'),
             500: errorResponse('Lỗi dịch vụ'),
@@ -79,6 +80,14 @@ export function buildPaymentOpenApi() {
         },
       },
     },
-    components: { securitySchemes: { serviceApiKey: { type: 'apiKey', in: 'header', name: apiKeyHeader } } },
+    components: {
+      securitySchemes: {
+        serviceApiKey: { type: 'apiKey', in: 'header', name: apiKeyHeader },
+        serviceToken: {
+          type: 'http', scheme: 'bearer', bearerFormat: 'JWT',
+          description: 'Token Ed25519 hạn 60 giây, aud cinema-payment, scope payments:create',
+        },
+      },
+    },
   };
 }

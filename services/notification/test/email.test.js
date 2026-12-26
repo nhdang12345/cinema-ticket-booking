@@ -1,10 +1,16 @@
-import { randomUUID } from 'node:crypto';
+import { generateKeyPairSync, randomUUID } from 'node:crypto';
+import { SignJWT } from 'jose';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../src/app.js';
 import { renderEmail } from '../src/email.js';
 import { createNotificationRouter } from '../src/router.js';
 
+const { privateKey, publicKey } = generateKeyPairSync('ed25519');
+const bearer = async (scope, audience = 'cinema-notification') => `Bearer ${await new SignJWT({ scope })
+  .setProtectedHeader({ alg: 'EdDSA' }).setIssuer('cinema-core').setAudience(audience)
+  .setIssuedAt().setExpirationTime('60s').sign(privateKey)}`;
+const authorization = await bearer('email:verification email:ticket');
 const apiKey = 'notification-test-key-over-32-characters';
 const path = '/api/internal/notifications/email';
 const notificationId = randomUUID();
@@ -28,11 +34,11 @@ const ticket = {
 
 describe('notification email endpoint', () => {
   const enqueue = vi.fn();
-  const app = createApp({ routes: [['/api', createNotificationRouter({ apiKey, queue: { enqueue } })]] });
+  const app = createApp({ routes: [['/api', createNotificationRouter({ apiKey, publicKey, queue: { enqueue } })]] });
 
   function post(payload) {
     return request(app).post(path).set('X-Service-Api-Key', apiKey)
-      .set('Idempotency-Key', 'test:notification:01').send(payload);
+      .set('Authorization', authorization).set('Idempotency-Key', 'test:notification:01').send(payload);
   }
 
   beforeEach(() => {
@@ -53,8 +59,20 @@ describe('notification email endpoint', () => {
     expect(enqueue).not.toHaveBeenCalled();
   });
 
+  it('requires a service token for this audience with the scope of the template', async () => {
+    await request(app).post(path).set('X-Service-Api-Key', apiKey)
+      .set('Idempotency-Key', 'test:notification:01').send(verification).expect(401);
+    await post(verification).set('Authorization', await bearer('email:verification', 'cinema-payment')).expect(401);
+    const forbidden = await post(ticket).set('Authorization', await bearer('email:verification')).expect(403);
+    expect(forbidden.body.error.code).toBe('FORBIDDEN');
+    await post(verification).set('Authorization', await bearer('email:ticket')).expect(403);
+    expect(enqueue).not.toHaveBeenCalled();
+    await post(verification).set('Authorization', await bearer('email:verification')).expect(202);
+  });
+
   it('rejects missing idempotency key and unsafe verification URLs', async () => {
-    await request(app).post(path).set('X-Service-Api-Key', apiKey).send(verification).expect(400);
+    await request(app).post(path).set('X-Service-Api-Key', apiKey)
+      .set('Authorization', authorization).send(verification).expect(400);
     await post({ ...verification, data: { ...verification.data, verificationUrl: 'javascript:alert(1)' } }).expect(400);
     expect(enqueue).not.toHaveBeenCalled();
   });

@@ -20,6 +20,7 @@
     "build": "npm run build --workspaces --if-present",
     "migrate": "npm run migrate -w services/api",
     "seed": "npm run seed -w services/api",
+    "keys:service": "node scripts/generate-service-keys.js",
     "test:e2e": "playwright test",
     "openapi:lint": "npm run openapi:generate -w services/api && redocly lint --extends minimal services/api/openapi.generated.json"
   },

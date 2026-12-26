@@ -1,6 +1,6 @@
 # Payment · Thanh toán giả lập
 
-D3 mô phỏng việc khách xác nhận hoặc từ chối thanh toán. Service lưu phiên và sự kiện kết quả trong schema `payment` của PostgreSQL. D4 sẽ gửi và xác minh webhook có chữ ký HMAC. D6 sẽ dùng kết quả đã xác minh để cập nhật đơn đặt vé.
+D3 mô phỏng việc khách xác nhận hoặc từ chối thanh toán. Service lưu phiên và sự kiện kết quả trong schema `payment` của PostgreSQL. D4 gửi sự kiện về Core bằng webhook có chữ ký HMAC. D6 sẽ dùng kết quả đã xác minh để cập nhật đơn đặt vé.
 
 ## Chạy bằng Docker Compose
 
@@ -17,7 +17,7 @@ Payment mặc định chạy ở cổng `4001` và tự tạo schema, chạy mig
 
 | Endpoint | Hành vi |
 | --- | --- |
-| `POST /api/internal/payment-sessions` | Nhận `bookingId`, `amount` nguyên dương theo VND, `currency: "VND"` và `expiresAt` theo ISO 8601. Bắt buộc có `X-Service-Api-Key` và `Idempotency-Key`. Trả `201` với `{ data: { paymentId, checkoutUrl, expiresAt } }`. |
+| `POST /api/internal/payment-sessions` | Nhận `bookingId`, `amount` nguyên dương theo VND, `currency: "VND"` và `expiresAt` theo ISO 8601. Bắt buộc có `X-Service-Api-Key`, `Authorization: Bearer <token service>` và `Idempotency-Key`. Trả `201` với `{ data: { paymentId, checkoutUrl, expiresAt } }`. |
 | `GET /api/checkout/:checkoutToken` | Mở trang thanh toán giả lập của phiên tương ứng. |
 | `POST /api/checkout/:checkoutToken` | Nhận form `result=succeeded` hoặc `result=failed` từ trang cùng origin. Trả `303` về URL frontend đã cấu hình, kèm `bookingId`. |
 | `GET /api/openapi.json` | Đặc tả OpenAPI 3.1 của Payment. |
@@ -26,3 +26,36 @@ Payment mặc định chạy ở cổng `4001` và tự tạo schema, chạy mig
 Mở `checkoutUrl` trong response và chọn kết quả giả lập. Payment chỉ chuyển một lần từ `pending` sang `succeeded`, `failed` hoặc `expired`. Sau khi chốt, thao tác lặp giữ nguyên kết quả. Cùng idempotency key và cùng payload trả cùng phiên. Đổi payload với cùng khóa hoặc tạo thêm phiên cho cùng đơn trả `409`.
 
 Bảng `payment_sessions` lưu phiên và bảng `payment_events` lưu sự kiện kết quả. Payment ghi trạng thái cuối và sự kiện trong cùng transaction. Phiên đến hạn được chuyển sang `expired` khi mở checkout hoặc bởi tác vụ định kỳ. Trang frontend nhận lại `bookingId` để tra cứu trạng thái đơn khi luồng đặt vé được tích hợp.
+
+## Token giữa các service
+
+Core ký token Ed25519 hạn 60 giây bằng `SERVICE_AUTH_PRIVATE_KEY`. Payment và Notification xác minh bằng `SERVICE_AUTH_PUBLIC_KEY`. Tạo cặp khóa bằng lệnh sau rồi chép hai dòng kết quả vào `.env`. Mỗi môi trường dùng một cặp riêng.
+
+```sh
+npm run keys:service
+```
+
+| Service nhận | `aud` | `scope` |
+| --- | --- | --- |
+| Payment | `cinema-payment` | `payments:create` |
+| Notification | `cinema-notification` | `email:verification` hoặc `email:ticket` |
+
+Thiếu hoặc sai API key, chữ ký, `aud`, hoặc token hết hạn trả `401`. Token hợp lệ nhưng thiếu scope trả `403`. Service chưa có khóa công khai vẫn khởi động và từ chối mọi lời gọi nội bộ.
+
+## Webhook về Core
+
+```mermaid
+sequenceDiagram
+  participant P as Payment
+  participant C as Core
+  P->>P: Chốt phiên và lưu sự kiện trong một transaction
+  P->>C: POST /api/payments/webhook, timestamp và chữ ký
+  C->>C: Kiểm tra chữ ký, thời điểm, payload
+  C->>C: Lưu theo eventId duy nhất
+  C-->>P: 204
+  P->>P: Ghi delivered_at
+```
+
+Payment gửi tới `CORE_WEBHOOK_URL` và chỉ ghi `delivered_at` khi Core trả `204`. Các trường hợp khác được gửi lại sau 15 giây, mỗi lần chờ gấp đôi và tối đa 16 phút, cho tới khi Core nhận. Mỗi lần gửi giữ nguyên `eventId` và payload, còn timestamp và chữ ký được tạo mới.
+
+Chữ ký là HMAC-SHA256 dạng hex của `<timestamp>.<raw body>` với khóa `PAYMENT_WEBHOOK_SECRET`, đặt trong `X-Webhook-Signature`. `X-Webhook-Timestamp` là Unix giây.
