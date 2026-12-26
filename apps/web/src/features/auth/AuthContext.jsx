@@ -4,33 +4,10 @@
 // - Nối với @/lib/api.js qua configureAuth({ getToken, refresh }).
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, configureAuth } from '@/lib/api.js';
+import { AUTH_PREFIX, authRequest } from './authRequest.js';
 
-const BASE_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '');
-const AUTH_PREFIX = BASE_URL.endsWith('/api') ? '/auth' : '/api/auth';
 const AuthContext = createContext(null);
 let inflightRefreshPromise = null;
-
-async function authRequest(path, { method = 'POST', body, token } = {}) {
-  const res = await fetch(`${BASE_URL}${path}`, {
-    method,
-    credentials: 'include',
-    headers: {
-      Accept: 'application/json',
-      ...(body !== undefined && { 'Content-Type': 'application/json' }),
-      ...(token && { Authorization: `Bearer ${token}` }),
-    },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
-
-  if (res.status === 204) return null;
-
-  const data = await res.json().catch(() => null);
-  if (!res.ok) {
-    const err = data?.error ?? {};
-    throw new ApiError(res.status, err.code ?? 'HTTP_ERROR', err.message ?? 'Đã có lỗi xảy ra', err.details);
-  }
-  return data;
-}
 
 /**
  * session = { accessToken, user: { id, fullName, email, role, cinemaId } } | null
@@ -92,6 +69,34 @@ export function AuthProvider({ children }) {
     });
   }, []);
 
+  const authenticatedRequest = useCallback(async (path, options = {}) => {
+    try {
+      return await authRequest(path, { ...options, token: tokenRef.current });
+    } catch (err) {
+      if (!(err instanceof ApiError) || err.status !== 401) throw err;
+
+      options.signal?.throwIfAborted();
+      if (!(await refresh())) throw err;
+      options.signal?.throwIfAborted();
+      return authRequest(path, { ...options, token: tokenRef.current });
+    }
+  }, [refresh]);
+
+  const getProfile = useCallback(async ({ signal } = {}) => {
+    const { user } = await authenticatedRequest(`${AUTH_PREFIX}/me`, {
+      method: 'GET',
+      signal,
+    });
+    return user;
+  }, [authenticatedRequest]);
+
+  const changePassword = useCallback(async ({ currentPassword, newPassword }) => {
+    await authenticatedRequest(`${AUTH_PREFIX}/change-password`, {
+      body: { currentPassword, newPassword },
+    });
+    clearSession();
+  }, [authenticatedRequest, clearSession]);
+
   const logout = useCallback(async () => {
     try {
       await authRequest(`${AUTH_PREFIX}/logout`, { method: 'POST' });
@@ -126,10 +131,12 @@ export function AuthProvider({ children }) {
       clearSession,
       login,
       register,
+      getProfile,
+      changePassword,
       refresh,
       logout,
     }),
-    [session, isInitializing, setSession, clearSession, login, register, refresh, logout],
+    [session, isInitializing, setSession, clearSession, login, register, getProfile, changePassword, refresh, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
