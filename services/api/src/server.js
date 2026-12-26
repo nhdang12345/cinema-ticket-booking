@@ -7,6 +7,7 @@ import { createRateLimiters } from './middlewares/security.js';
 import { createAuthRouters } from './modules/auth/auth.routes.js';
 import { createCinemaRouter } from './modules/cinemas/router.js';
 import { createCatalogRouter } from './modules/catalog/router.js';
+import { createHoldRouter } from './modules/holds/router.js';
 import { createShowtimeRouter } from './modules/showtimes/router.js';
 import { createShowtimeService } from './modules/showtimes/service.js';
 import { startShowtimeJob } from './modules/showtimes/job.js';
@@ -14,8 +15,10 @@ import { createOpenApiRouter } from './openapi-router.js';
 
 const config = loadEnv();
 const db = createDb(config.NODE_ENV, config.DATABASE_URL);
-const { loginLimiter, resendLimiter } = createRateLimiters(config);
+const { loginLimiter, resendLimiter, holdLimiter } = createRateLimiters(config);
 const { authRouter, adminRouter } = createAuthRouters({ db, config, loginLimiter, resendLimiter, logger });
+
+const authenticate = createAuthenticate(config);
 
 const app = createApp({
   serviceName: 'api',
@@ -23,12 +26,18 @@ const app = createApp({
   config,
   routes: [
     [`${API_BASE_PATH}/auth`, authRouter],
-    [`${API_BASE_PATH}/admin`, createAuthenticate(config)],
+    [`${API_BASE_PATH}/admin`, authenticate],
     [`${API_BASE_PATH}/admin`, adminRouter],
     [API_BASE_PATH, createOpenApiRouter()],
     [API_BASE_PATH, createCinemaRouter({ db })],
     [API_BASE_PATH, createCatalogRouter({ db })],
     [API_BASE_PATH, createShowtimeRouter({ db })],
+    [API_BASE_PATH, createHoldRouter({
+      db, authenticate, limiter: holdLimiter, tokenSecret: config.JWT_ACCESS_SECRET,
+      holdMinutes: config.SEAT_HOLD_MINUTES,
+      maxActivePerUser: config.SEAT_HOLD_MAX_ACTIVE_PER_USER,
+      maxActivePerIp: config.SEAT_HOLD_MAX_ACTIVE_PER_IP,
+    })],
   ],
 });
 

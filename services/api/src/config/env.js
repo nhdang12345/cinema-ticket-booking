@@ -76,6 +76,11 @@ const envSchema = z
     WEB_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
     AUTH_RESEND_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
     AUTH_RESEND_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(5),
+    SEAT_HOLD_MINUTES: z.coerce.number().int().min(1).max(60).default(10),
+    SEAT_HOLD_MAX_ACTIVE_PER_USER: z.coerce.number().int().positive().default(3),
+    SEAT_HOLD_MAX_ACTIVE_PER_IP: z.coerce.number().int().positive().default(5),
+    SEAT_HOLD_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
+    SEAT_HOLD_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {
