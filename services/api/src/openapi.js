@@ -1,10 +1,11 @@
 import { API_BASE_PATH } from './api-path.js';
 import { buildCatalogOpenApi } from './modules/catalog/openapi.js';
 import { buildCinemaOpenApi } from './modules/cinemas/openapi.js';
+import { buildHoldOpenApi } from './modules/holds/openapi.js';
 import { buildShowtimeOpenApi } from './modules/showtimes/openapi.js';
 
 export function buildApiOpenApi() {
-  const fragments = [buildCinemaOpenApi(), buildCatalogOpenApi(), buildShowtimeOpenApi()];
+  const fragments = [buildCinemaOpenApi(), buildCatalogOpenApi(), buildShowtimeOpenApi(), buildHoldOpenApi()];
   const paths = {};
 
   for (const fragment of fragments) {
@@ -24,7 +25,7 @@ export function buildApiOpenApi() {
     info: {
       title: 'Cinema Ticket Booking API',
       version: '0.1.0',
-      description: 'API lõi cho rạp, phòng, phim, combo và suất chiếu. '
+      description: 'API lõi cho rạp, phòng, phim, combo, suất chiếu và giữ ghế. '
         + 'Các route quản trị cần middleware xác thực của TV1. '
         + 'Khi vượt hạn mức request, API trả 429 RATE_LIMITED trước khi đọc JSON.',
     },
