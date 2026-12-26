@@ -22,7 +22,7 @@ function lockKey(trx, key) {
 }
 
 // Khóa theo thứ tự ghế để hai transaction cùng nhả một nhóm ghế không khóa chéo nhau.
-async function deactivateClaims(trx, filter) {
+export async function deactivateClaims(trx, filter) {
   const rows = await filter(trx('seat_hold_seats').where({ is_active: true }))
     .orderBy('seat_id').forUpdate().select('hold_id', 'seat_id');
   if (!rows.length) return;

@@ -48,7 +48,7 @@ export function createCorsMiddleware(allowedOrigins) {
 }
 
 /**
- * Tạo các rate limiter toàn cục, đăng nhập (chỉ đếm lần thất bại), gửi lại email xác thực và giữ ghế.
+ * Tạo các rate limiter toàn cục, đăng nhập (chỉ đếm lần thất bại), gửi lại email xác thực, giữ ghế, tra cứu/hủy và soát vé.
  * @param {{
  *   RATE_LIMIT_WINDOW_MS: number,
  *   RATE_LIMIT_MAX: number,
@@ -58,6 +58,9 @@ export function createCorsMiddleware(allowedOrigins) {
  *   AUTH_RESEND_RATE_LIMIT_MAX: number,
  *   SEAT_HOLD_RATE_LIMIT_WINDOW_MS: number,
  *   SEAT_HOLD_RATE_LIMIT_MAX: number,
+ *   BOOKING_RATE_LIMIT_WINDOW_MS: number,
+ *   BOOKING_LOOKUP_RATE_LIMIT_MAX: number,
+ *   BOOKING_CHECK_IN_RATE_LIMIT_MAX: number,
  * }} config
  */
 export function createRateLimiters(config) {
@@ -122,5 +125,24 @@ export function createRateLimiters(config) {
     },
   });
 
-  return { globalLimiter, loginLimiter, resendLimiter, holdLimiter };
+  const bookingLimiter = (limit) => rateLimit({
+    windowMs: config.BOOKING_RATE_LIMIT_WINDOW_MS,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (req, res) => {
+      res.status(429).json({
+        error: { code: 'RATE_LIMITED', message: 'Bạn thao tác quá nhiều lần, vui lòng thử lại sau' },
+      });
+    },
+  });
+
+  return {
+    globalLimiter,
+    loginLimiter,
+    resendLimiter,
+    holdLimiter,
+    lookupLimiter: bookingLimiter(config.BOOKING_LOOKUP_RATE_LIMIT_MAX),
+    checkInLimiter: bookingLimiter(config.BOOKING_CHECK_IN_RATE_LIMIT_MAX),
+  };
 }

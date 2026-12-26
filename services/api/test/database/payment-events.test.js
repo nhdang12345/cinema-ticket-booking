@@ -11,12 +11,13 @@ let service;
 
 beforeAll(async () => {
   const config = knexConfig.test;
-  db = knex({ ...config, searchPath: [schema], pool: { ...config.pool, min: 0, max: 5 } });
+  db = knex({ ...config, searchPath: [schema], pool: { ...config.pool, min: 0, max: 5 },
+    migrations: { ...config.migrations, schemaName: schema } });
   const { rows } = await db.raw('SELECT current_database() AS name');
   expect(rows[0].name).toBe('cinema_test');
   await db.raw('CREATE SCHEMA ??', [schema]);
-  await up(db);
-  service = createPaymentEventService(db);
+  await db.migrate.latest();
+  service = createPaymentEventService(db, { ticketSecret: 'd4-integration-test-secret-at-least-32-bytes' });
 });
 
 afterAll(async () => {
