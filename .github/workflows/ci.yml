@@ -73,6 +73,8 @@ jobs:
         run: npm run openapi:lint
 
       - name: Build frontend
+        env:
+          NODE_ENV: production # job đặt NODE_ENV=test, khiến Vite đóng gói React bản development
         run: npm run build -w apps/web
         
       - name: Kiểm tra kích thước bundle
