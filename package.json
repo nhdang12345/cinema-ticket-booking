@@ -18,6 +18,7 @@
     "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "build": "npm run build --workspaces --if-present",
+    "bundle:check": "node scripts/check-bundle-size.js",
     "migrate": "npm run migrate -w services/api",
     "seed": "npm run seed -w services/api",
     "test:e2e": "playwright test",

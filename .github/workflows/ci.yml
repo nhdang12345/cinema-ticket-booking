@@ -74,6 +74,9 @@ jobs:
 
       - name: Build frontend
         run: npm run build -w apps/web
+        
+      - name: Kiểm tra kích thước bundle
+        run: npm run bundle:check
 
       - name: Kiểm tra lỗ hổng thư viện
         run: npm audit --audit-level=high
