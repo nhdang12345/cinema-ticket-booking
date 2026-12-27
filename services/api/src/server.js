@@ -14,6 +14,7 @@ import { createBookingJobs, startBookingWorker } from './modules/bookings/jobs.j
 import { createHoldRouter } from './modules/holds/router.js';
 import { createPaymentWebhookRouter } from './modules/payments/router.js';
 import { createPaymentEventService } from './modules/payments/service.js';
+import { createReportRouter } from './modules/reports/router.js';
 import { createShowtimeRouter } from './modules/showtimes/router.js';
 import { createShowtimeService } from './modules/showtimes/service.js';
 import { startShowtimeJob } from './modules/showtimes/job.js';
@@ -59,6 +60,7 @@ const app = createApp({
       db, authenticate, limiter: holdLimiter, paymentClient: clients.payment,
     })],
     [API_BASE_PATH, createBookingManageRouter({ db, authenticate, lookupLimiter, checkInLimiter })],
+    [API_BASE_PATH, createReportRouter({ db })],
   ],
 });
 

@@ -63,6 +63,7 @@ Các path nghiệp vụ trong bảng dưới đây tương đối với base `/a
 | PATCH | /admin/showtimes/:id/status | Mở bán/chuyển trạng thái đúng giờ, giữ snapshot giá |
 | GET | /showtimes | Danh sách suất on_sale tương lai; filter phim/rạp/ngày/định dạng/khung giờ B6 |
 | GET | /showtimes/:id, /showtimes/:id/seat-map | Chi tiết suất công khai và sơ đồ tĩnh |
+| GET | /admin/reports/summary, /revenue-by-day, /top-movies, /by-cinema | Báo cáo doanh thu, số vé, tỉ lệ lấp đầy (admin/manager đúng rạp) · [cách tính](src/modules/reports/README.md) |
 
 B3–B6 dùng chung Swagger UI tại [localhost:4000/api/docs/](http://localhost:4000/api/docs/) và OpenAPI 3.1 tại [localhost:4000/api/openapi.json](http://localhost:4000/api/openapi.json). Khi truy cập qua SPA, dùng `/api/docs/` trên cùng origin. Swagger thêm prefix `/api` thông qua trường `servers` trong đặc tả.
 

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
+import { ConfirmDialog } from '@/components/ConfirmDialog.jsx';
 import { DataTable } from '@/components/DataTable.jsx';
 import { Button } from '@/components/ui/button';
 import {
@@ -132,16 +133,6 @@ export default function UsersPage() {
     },
   });
 
-  function handleLockStatus(user) {
-    const locked = Boolean(user.lockedAt);
-
-    if (!locked && !window.confirm(`Khóa tài khoản ${user.fullName}?`)) {
-      return;
-    }
-
-    changeLockStatus.mutate({ userId: user.id, locked });
-  }
-
   const users = useQuery({
     queryKey: [...USERS_QUERY_KEY, page, PAGE_SIZE],
     queryFn: ({ signal }) => listUsers({ page, pageSize: PAGE_SIZE, signal }),
@@ -181,6 +172,19 @@ export default function UsersPage() {
         const pending = changeLockStatus.isPending
           && changeLockStatus.variables?.userId === user.id;
         const disabled = Boolean(editing) || changeLockStatus.isPending;
+        const changeLock = () => changeLockStatus.mutate({ userId: user.id, locked });
+        const lockButton = (
+          <Button
+            type="button"
+            variant={locked ? 'outline' : 'destructive'}
+            size="sm"
+            aria-label={`${actionLabel} tài khoản ${user.fullName}`}
+            onClick={locked ? changeLock : undefined}
+            disabled={disabled}
+          >
+            {pending ? 'Đang xử lý…' : actionLabel}
+          </Button>
+        );
 
         return (
           <div className="flex flex-wrap gap-2">
@@ -194,16 +198,16 @@ export default function UsersPage() {
             >
               Chỉnh quyền
             </Button>
-            <Button
-              type="button"
-              variant={locked ? 'outline' : 'destructive'}
-              size="sm"
-              aria-label={`${actionLabel} tài khoản ${user.fullName}`}
-              onClick={() => handleLockStatus(user)}
-              disabled={disabled}
-            >
-              {pending ? 'Đang xử lý…' : actionLabel}
-            </Button>
+            {locked ? lockButton : (
+              <ConfirmDialog
+                trigger={lockButton}
+                title={`Khóa tài khoản ${user.fullName}?`}
+                description="Người này sẽ bị đăng xuất và không đăng nhập lại được cho đến khi bạn mở khóa."
+                confirmText="Khóa tài khoản"
+                destructive
+                onConfirm={changeLock}
+              />
+            )}
           </div>
         );
       },
