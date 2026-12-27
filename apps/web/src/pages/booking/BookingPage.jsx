@@ -299,7 +299,12 @@ export default function BookingPage() {
     return (
       <Message title="Tài khoản nhân viên không đặt được vé">
         <p>Chỉ khách hàng hoặc khách vãng lai được đặt vé. Hãy đăng xuất hoặc dùng tài khoản khách hàng.</p>
-        <Button asChild><Link to="/admin">Về trang quản trị</Link></Button>
+        <Button asChild>
+          {/* Staff không vào được trang tổng quan /admin */}
+          {user.role === 'staff'
+            ? <Link to="/admin/check-in">Đến trang soát vé</Link>
+            : <Link to="/admin">Về trang quản trị</Link>}
+        </Button>
       </Message>
     );
   }

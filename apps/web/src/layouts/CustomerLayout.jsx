@@ -76,6 +76,11 @@ export default function CustomerLayout() {
                     <Link to="/admin">Quản trị</Link>
                   </Button>
                 )}
+                {user.role === 'staff' && (
+                  <Button asChild variant="outline" size="sm">
+                    <Link to="/admin/check-in">Soát vé</Link>
+                  </Button>
+                )}
                 {user.role === 'customer' && (
                   <Button asChild variant="ghost" size="sm">
                     <Link to="/me/bookings">Vé của tôi</Link>
