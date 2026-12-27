@@ -47,6 +47,26 @@ Kỳ vọng lần lượt 3 rạp, 30 phim và 500 suất. Chạy lại phải g
 
 B2 đã cung cấp `seed:reset` để nạp lại dữ liệu trước khi chạy Playwright. Lệnh chỉ dùng `cinema_test`.
 
+### Seed dữ liệu thử luồng đặt vé
+
+Khi PostgreSQL local đã chạy và API đã migrate, chạy ở gốc repo:
+
+```powershell
+npm.cmd run seed:booking -w services/api
+```
+
+Lệnh dùng `DATABASE_URL` trỏ tới `cinema_core` local. Thêm `-- --test` nếu muốn ghi vào `cinema_test` đã migrate qua `DATABASE_URL_TEST`. Seed thay bộ mẫu B2 bằng 10 phim có poster thật, hai cụm rạp giả lập cho mỗi tỉnh/thành, hai phòng mỗi cụm, ghế thường/VIP/đôi và ba combo. Ba tài khoản quản lý/nhân viên mẫu chuyển sang rạp mới cùng tỉnh/thành. Phim có ngày phát hành thật; ngày chiếu, địa chỉ, định dạng và giá là dữ liệu demo.
+
+Lịch gồm các suất mở bán từ ngày mai tới hết bảy ngày theo giờ Việt Nam. Mỗi suất mới có giá chốt theo loại ghế. Chạy lại để bổ sung ngày mới và bỏ qua suất đã có hoặc trùng phòng. Chỉ các bản ghi mang ID của bộ B2 được thay. Nếu dữ liệu ngoài bộ mẫu còn tham chiếu chúng, ràng buộc PostgreSQL sẽ hủy toàn bộ lần seed để bảo toàn dữ liệu.
+
+Mở `http://localhost:8080/movies?q=Coco`, chọn phim rồi thử đặt vé. Nếu API chạy qua cổng mặc định, có thể kiểm tra danh sách suất trước bằng lệnh chỉ đọc:
+
+```powershell
+Invoke-RestMethod 'http://localhost:4000/api/showtimes?pageSize=1'
+```
+
+Dữ liệu tỉnh/thành theo [Quyết định 19/2025/QĐ-TTg](https://xaydungchinhsach.chinhphu.vn/bang-danh-muc-va-ma-so-cua-34-tinh-thanh-moi-cac-don-vi-hanh-chinh-cap-xa-moi-11925070418263625.htm). Poster liên kết tới nguồn của [Disney Movies](https://movies.disney.com/) và [20th Century Studios](https://www.20thcenturystudios.com/). Ảnh minh họa combo là [Microwave popcorn](https://commons.wikimedia.org/wiki/File:Microwave_popcorn-.jpg), CC0.
+
 ## Base URL và proxy frontend
 
 Trong `.env` ở gốc repo, đặt biến frontend như sau; giữ nguyên các biến kết nối CSDL và cấu hình khác:

@@ -23,6 +23,8 @@ B1 tạo 11 bảng và 21 index. Mỗi connection có `statement_timeout` 5 giâ
 
 B2 nạp dữ liệu demo gồm 3 rạp, 30 phim và 500 suất khi catalog trống. Chạy lại seed giữ nguyên dữ liệu đã có.
 
+`npm.cmd run seed:booking -w services/api` thay bộ mẫu B2 bằng catalog phim thật và lịch mở bán bảy ngày trên PostgreSQL local. [Lệnh chạy và dữ liệu mẫu](../../docs/tv2/runbook.md#seed-dữ-liệu-thử-luồng-đặt-vé)
+
 Test DB tạo schema tạm riêng trong `cinema_test`.
 
 B7 cung cấp `npm.cmd run perf:catalog -w services/api` để đo HTTP và EXPLAIN ANALYZE/BUFFERS trên fixture B2 trong schema tạm, kiểm tra số query theo pageSize và timeout PostgreSQL thật. Kết quả local giữ nguyên index B1, không có migration/API mới. [Số đo, giới hạn và cách chạy lại](../../docs/tv2/performance.md).

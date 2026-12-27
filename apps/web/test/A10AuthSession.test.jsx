@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthContext.jsx';
-import { router } from '@/router.jsx';
+import { routes } from '@/router.jsx';
 
 vi.mock('@/pages/admin/DashboardPage.jsx', () => ({
   default: () => <h1>Tổng quan quản trị</h1>,
@@ -25,7 +25,7 @@ function mockAuth(refresh, handlers = {}) {
 }
 
 function renderRoute(path) {
-  const memoryRouter = createMemoryRouter(router.routes, { initialEntries: [path] });
+  const memoryRouter = createMemoryRouter(routes, { initialEntries: [path] });
   render(
     <AuthProvider>
       <RouterProvider router={memoryRouter} />
