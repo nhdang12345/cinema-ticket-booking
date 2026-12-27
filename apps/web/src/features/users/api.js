@@ -1,7 +1,10 @@
 import { api } from '@/lib/api.js';
 
-export function listUsers({ page, pageSize, signal }) {
-  return api.get('/admin/users', { query: { page, pageSize }, signal });
+export function listUsers({ page, pageSize, q, role, cinemaId, status, signal }) {
+  return api.get('/admin/users', {
+    query: { page, pageSize, q, role, cinemaId, status },
+    signal,
+  });
 }
 
 export function updateUserAccess(userId, { role, cinemaId }) {

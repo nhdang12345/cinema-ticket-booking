@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { ConfirmDialog } from '@/components/ConfirmDialog.jsx';
 import { DataTable } from '@/components/DataTable.jsx';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   listCinemaOptions,
   listUsers,
@@ -14,6 +15,7 @@ import {
 
 const PAGE_SIZE = 20;
 const USERS_QUERY_KEY = ['admin', 'users'];
+const EMPTY_FILTERS = { q: '', role: '', cinemaId: '', status: '' };
 const ROLE_LABELS = {
   customer: 'Khách hàng',
   staff: 'Nhân viên',
@@ -119,6 +121,8 @@ function UserAccessForm({ user, cinemas, cinemasLoading, cinemasFailed, onClose 
 export default function UsersPage() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null);
+  const [draftFilters, setDraftFilters] = useState(EMPTY_FILTERS);
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const queryClient = useQueryClient();
 
@@ -134,8 +138,8 @@ export default function UsersPage() {
   });
 
   const users = useQuery({
-    queryKey: [...USERS_QUERY_KEY, page, PAGE_SIZE],
-    queryFn: ({ signal }) => listUsers({ page, pageSize: PAGE_SIZE, signal }),
+    queryKey: [...USERS_QUERY_KEY, page, PAGE_SIZE, filters],
+    queryFn: ({ signal }) => listUsers({ page, pageSize: PAGE_SIZE, ...filters, signal }),
   });
   const cinemaOptions = useQuery({
     queryKey: ['admin', 'cinema-options'],
@@ -143,6 +147,28 @@ export default function UsersPage() {
   });
   const cinemas = cinemaOptions.data ?? [];
   const cinemaNames = new Map(cinemas.map((cinema) => [cinema.id, cinema.name]));
+
+  const totalUsers = users.data?.pagination.total ?? 0;
+  const lastPage = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE));
+  if (users.isSuccess && page > lastPage) {
+    setPage(lastPage);
+  }
+
+  function updateDraftFilter(name, value) {
+    setDraftFilters((current) => ({ ...current, [name]: value }));
+  }
+
+  function applyFilters(event) {
+    event.preventDefault();
+    setFilters({ ...draftFilters, q: draftFilters.q.trim() });
+    setPage(1);
+  }
+
+  function clearFilters() {
+    setDraftFilters(EMPTY_FILTERS);
+    setFilters(EMPTY_FILTERS);
+    setPage(1);
+  }
 
   const columns = [
     { key: 'fullName', header: 'Họ và tên' },
@@ -218,6 +244,77 @@ export default function UsersPage() {
     <section className="min-w-0 space-y-4">
       <h1 className="text-2xl font-semibold">Quản lý người dùng</h1>
 
+      <form
+        aria-label="Bộ lọc người dùng"
+        className="grid gap-3 rounded-md border bg-background p-4 sm:grid-cols-2 xl:grid-cols-4"
+        onSubmit={applyFilters}
+      >
+        <label className="min-w-0 space-y-1">
+          <span className="block text-sm font-medium">Tên hoặc email</span>
+          <Input
+            type="search"
+            maxLength={100}
+            value={draftFilters.q}
+            onChange={(event) => updateDraftFilter('q', event.target.value)}
+          />
+        </label>
+
+        <label className="min-w-0 space-y-1">
+          <span className="block text-sm font-medium">Lọc theo vai trò</span>
+          <select
+            className={SELECT_CLASS}
+            value={draftFilters.role}
+            onChange={(event) => updateDraftFilter('role', event.target.value)}
+          >
+            <option value="">Tất cả vai trò</option>
+            {Object.entries(ROLE_LABELS).map(([role, label]) => (
+              <option key={role} value={role}>{label}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="min-w-0 space-y-1">
+          <span className="block text-sm font-medium">Lọc theo cụm rạp</span>
+          <select
+            className={SELECT_CLASS}
+            value={draftFilters.cinemaId}
+            disabled={cinemaOptions.isPending || cinemaOptions.isError}
+            onChange={(event) => updateDraftFilter('cinemaId', event.target.value)}
+          >
+            <option value="">Tất cả cụm rạp</option>
+            {cinemas.map((cinema) => (
+              <option key={cinema.id} value={cinema.id}>{cinema.name}</option>
+            ))}
+          </select>
+        </label>
+
+        <label className="min-w-0 space-y-1">
+          <span className="block text-sm font-medium">Lọc theo trạng thái</span>
+          <select
+            className={SELECT_CLASS}
+            value={draftFilters.status}
+            onChange={(event) => updateDraftFilter('status', event.target.value)}
+          >
+            <option value="">Tất cả trạng thái</option>
+            <option value="active">Đang mở</option>
+            <option value="locked">Đã khóa</option>
+          </select>
+        </label>
+
+        {cinemaOptions.isError && (
+          <p className="text-sm text-destructive sm:col-span-2 xl:col-span-4">
+            Không thể tải bộ lọc cụm rạp.
+          </p>
+        )}
+
+        <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-4">
+          <Button type="submit">Áp dụng</Button>
+          <Button type="button" variant="outline" onClick={clearFilters}>
+            Xóa bộ lọc
+          </Button>
+        </div>
+      </form>
+
       {editing && (
         <UserAccessForm
           key={editing.id}
@@ -241,12 +338,12 @@ export default function UsersPage() {
           caption="Danh sách người dùng"
           columns={columns}
           rows={users.data?.data ?? []}
-          total={users.data?.pagination.total ?? 0}
+          total={totalUsers}
           page={page}
           pageSize={PAGE_SIZE}
           onPageChange={setPage}
           isLoading={users.isPending}
-          emptyText="Không có người dùng"
+          emptyText="Không tìm thấy người dùng phù hợp"
         />
       )}
     </section>

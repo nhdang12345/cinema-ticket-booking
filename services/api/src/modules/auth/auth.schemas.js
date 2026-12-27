@@ -92,6 +92,10 @@ const positivePageNumber = (max) => z.string().regex(/^[1-9]\d*$/)
 export const listUsersQuerySchema = z.strictObject({
   page: positivePageNumber(2147483647).prefault('1'),
   pageSize: positivePageNumber(100).prefault('20'),
+  q: z.string().trim().max(100).optional(),
+  role: z.enum(['customer', 'staff', 'manager', 'admin']).optional(),
+  cinemaId: z.uuid().optional(),
+  status: z.enum(['active', 'locked']).optional(),
 });
 
 export const updateUserAccessSchema = z.discriminatedUnion('role', [

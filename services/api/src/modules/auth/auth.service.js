@@ -350,8 +350,9 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
       });
     },
 
-    async listUsers({ page, pageSize }) {
-      const { rows, total } = await repo.listUsers({ page, pageSize });
+    async listUsers(input) {
+      const { page, pageSize } = input;
+      const { rows, total } = await repo.listUsers(input);
 
       return {
         data: rows.map(toAdminUser),

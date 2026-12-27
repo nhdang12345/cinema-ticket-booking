@@ -39,6 +39,48 @@
               "maximum": 100,
               "default": 20
             }
+          },
+          {
+            "in": "query",
+            "name": "q",
+            "description": "Tìm theo một phần tên hoặc email, không phân biệt hoa thường.",
+            "schema": {
+              "type": "string",
+              "maxLength": 100
+            }
+          },
+          {
+            "in": "query",
+            "name": "role",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "customer",
+                "staff",
+                "manager",
+                "admin"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "cinemaId",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "description": "active là tài khoản đang mở, locked là tài khoản đã khóa.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "locked"
+              ]
+            }
           }
         ],
         "responses": {
@@ -93,7 +135,7 @@
             }
           },
           "400": {
-            "description": "Tham số phân trang không hợp lệ.",
+            "description": "Tham số phân trang hoặc bộ lọc không hợp lệ.",
             "content": {
               "application/json": {
                 "schema": {

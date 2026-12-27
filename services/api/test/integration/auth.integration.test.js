@@ -614,6 +614,79 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     expect(blocked.status).toBe(429);
   });
 
+  it('A14: lọc tên, email, vai trò, rạp và trạng thái trước khi phân trang', async () => {
+    const admin = await createUserSessions('a14-admin@example.com', 'Admin A14');
+    const byName = await createUserSessions('a14-one@example.com', 'Tuan Nguyen 100%_');
+    const byEmail = await createUserSessions('a14-nguyen@example.com', 'Binh Le');
+    const active = await createUserSessions('a14-three@example.com', 'Hanh Nguyen');
+    const otherCinema = await createUserSessions('a14-four@example.com', 'Linh Nguyen');
+    const manager = await createUserSessions('a14-five@example.com', 'An Nguyen');
+    const [cinema, differentCinema] = await db('cinemas')
+      .insert([
+        { id: randomUUID(), name: 'Rạp A14', city: 'Hồ Chí Minh', address: 'Địa chỉ test 1' },
+        { id: randomUUID(), name: 'Rạp khác A14', city: 'Hồ Chí Minh', address: 'Địa chỉ test 2' },
+      ])
+      .returning('id');
+
+    await db('users').where({ id: admin.userId }).update({ role: 'admin' });
+    await db('users')
+      .whereIn('id', [byName.userId, byEmail.userId, active.userId])
+      .update({ role: 'staff', cinema_id: cinema.id });
+    await db('users').where({ id: otherCinema.userId })
+      .update({ role: 'staff', cinema_id: differentCinema.id });
+    await db('users').where({ id: manager.userId })
+      .update({ role: 'manager', cinema_id: cinema.id });
+    await db('users')
+      .whereIn('id', [byName.userId, byEmail.userId, otherCinema.userId, manager.userId])
+      .update({ locked_at: db.fn.now() });
+
+    const login = await request(app).post('/api/auth/login').send(admin.credentials).expect(200);
+    const bearer = `Bearer ${login.body.accessToken}`;
+    const list = (query) => request(app)
+      .get('/api/admin/users')
+      .set('Authorization', bearer)
+      .query(query);
+
+    const filters = {
+      q: '  NGUYEN  ',
+      role: 'staff',
+      cinemaId: cinema.id,
+      status: 'locked',
+      pageSize: 1,
+    };
+    const first = await list({ ...filters, page: 1 }).expect(200);
+    const second = await list({ ...filters, page: 2 }).expect(200);
+
+    expect(first.body.pagination).toMatchObject({ total: 2, totalPages: 2 });
+    expect(second.body.pagination).toMatchObject({ total: 2, totalPages: 2 });
+    expect(first.body.data).toHaveLength(1);
+    expect(second.body.data).toHaveLength(1);
+    expect([first.body.data[0].id, second.body.data[0].id].sort())
+      .toEqual([byName.userId, byEmail.userId].sort());
+
+    const unlocked = await list({ ...filters, status: 'active' }).expect(200);
+    expect(unlocked.body.data.map(({ id }) => id)).toEqual([active.userId]);
+    const literal = await list({ q: '%_' }).expect(200);
+    expect(literal.body.data.map(({ id }) => id)).toEqual([byName.userId]);
+    const empty = await list({ q: 'khong-co-ket-qua-a14' }).expect(200);
+    expect(empty.body.data).toEqual([]);
+    expect(empty.body.pagination).toMatchObject({ total: 0, totalPages: 0 });
+
+    await list({ status: 'unknown' }).expect(400);
+    await list({ role: 'unknown' }).expect(400);
+    await list({ cinemaId: 'invalid-id' }).expect(400);
+    await list({ q: 'x'.repeat(101) }).expect(400);
+
+    await request(app).patch(`/api/admin/users/${byName.userId}/unlock`)
+      .set('Origin', ALLOWED_ORIGIN)
+      .set('Authorization', bearer)
+      .expect(204);
+
+    const remaining = await list(filters).expect(200);
+    expect(remaining.body.pagination.total).toBe(1);
+    expect(remaining.body.data.map(({ id }) => id)).toEqual([byEmail.userId]);
+  });
+
   it('A8: admin xem danh sách, gán rạp và thu hồi refresh token cũ', async () => {
     const target = await createUserSessions('a8-user@example.com', 'A8 User');
     const actor = await createUserSessions('a8-admin@example.com', 'A8 Admin');
