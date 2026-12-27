@@ -51,7 +51,7 @@ export function DataTable({
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto rounded-md border bg-background">
-        <Table>
+        <Table label={caption}>
           {caption && <caption className="sr-only">{caption}</caption>}
           <TableHeader>
             <TableRow>
