@@ -49,7 +49,7 @@ B2 đã cung cấp `seed:reset` để nạp lại dữ liệu trước khi chạ
 
 ### Seed dữ liệu thử luồng đặt vé
 
-Sau khi API đã migrate trên PostgreSQL local, chạy lệnh ở gốc repo **trước khi đặt vé thử**. Nếu một đơn đặt vé đã tham chiếu suất hoặc tài nguyên của bộ mẫu B2, PostgreSQL sẽ từ chối thay chúng và toàn bộ lần seed sẽ được hoàn tác.
+Sau khi API đã migrate trên PostgreSQL local, chạy lệnh ở gốc repo. Phim, rạp, phòng và combo của bộ mẫu B2 còn được suất chiếu hoặc đơn đặt vé dùng tới sẽ bị ẩn, phần còn lại bị xóa. Đơn đặt vé cũ được giữ nguyên.
 
 ```powershell
 npm.cmd run seed:booking -w services/api
@@ -57,13 +57,26 @@ npm.cmd run seed:booking -w services/api
 
 Lệnh dùng `DATABASE_URL` trỏ tới `cinema_core` local. Thêm `-- --test` nếu muốn ghi vào `cinema_test` đã migrate qua `DATABASE_URL_TEST`. Seed thay bộ mẫu B2 bằng 10 phim có poster thật, hai cụm rạp giả lập cho mỗi tỉnh/thành, hai phòng mỗi cụm, ghế thường/VIP/đôi và ba combo. Ba tài khoản quản lý/nhân viên mẫu chuyển sang rạp mới cùng tỉnh/thành. Phim có ngày phát hành thật; ngày chiếu, địa chỉ, định dạng và giá là dữ liệu demo.
 
-Lịch gồm các suất mở bán từ ngày mai tới hết bảy ngày theo giờ Việt Nam. Mỗi suất mới có giá chốt theo loại ghế. Chạy lại để bổ sung ngày mới và bỏ qua suất đã có hoặc trùng phòng. Chỉ các bản ghi mang ID của bộ B2 được thay. Nếu dữ liệu ngoài bộ mẫu còn tham chiếu chúng, ràng buộc PostgreSQL sẽ hủy toàn bộ lần seed để bảo toàn dữ liệu.
+Lịch gồm các suất mở bán từ ngày mai tới hết bảy ngày theo giờ Việt Nam. Mỗi suất mới có giá chốt theo loại ghế. Chạy lại để bổ sung ngày mới và bỏ qua suất đã có hoặc trùng phòng. Chỉ các bản ghi mang ID của bộ B2 bị xóa hoặc ẩn.
 
 Mở `http://localhost:8080/movies?q=Coco`, chọn phim rồi thử đặt vé. Nếu API chạy qua cổng mặc định, có thể kiểm tra danh sách suất trước bằng lệnh chỉ đọc:
 
 ```powershell
 Invoke-RestMethod 'http://localhost:4000/api/showtimes?pageSize=1'
 ```
+
+#### Nạp vào Render
+
+Gói miễn phí của Render không cho mở shell nên lệnh chạy từ máy cá nhân, qua **External Database URL** (Render → `cinema-db` → Connect → External). URL chứa mật khẩu: không commit, không gửi vào nhóm.
+
+```powershell
+$url = Read-Host "External Database URL" -AsSecureString
+$env:RENDER_DATABASE_URL = [System.Net.NetworkCredential]::new("", $url).Password
+npm.cmd run seed:booking -w services/api -- --render
+Remove-Item Env:RENDER_DATABASE_URL
+```
+
+Lệnh hiện tên CSDL và chờ gõ `yes`. Tất cả nằm trong một transaction: có lỗi thì không thay đổi gì. Lịch chỉ có bảy ngày nên chạy lại trước khi demo hoặc quay video. Nếu báo không xác minh được chứng chỉ TLS, kiểm tra lại URL và mạng đang dùng. Khi chắc chắn đúng URL mới thêm `--skip-cert-check` (kết nối vẫn mã hóa nhưng không xác minh máy chủ).
 
 Dữ liệu tỉnh/thành theo [Quyết định 19/2025/QĐ-TTg](https://xaydungchinhsach.chinhphu.vn/bang-danh-muc-va-ma-so-cua-34-tinh-thanh-moi-cac-don-vi-hanh-chinh-cap-xa-moi-11925070418263625.htm). Poster liên kết tới nguồn của [Disney Movies](https://movies.disney.com/) và [20th Century Studios](https://www.20thcenturystudios.com/). Ảnh minh họa combo là [Microwave popcorn](https://commons.wikimedia.org/wiki/File:Microwave_popcorn-.jpg), CC0.
 
