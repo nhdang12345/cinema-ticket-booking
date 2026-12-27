@@ -55,6 +55,8 @@ export const routes = [
             element: <RequireAuth roles={['admin', 'manager']} />,
             children: [
               { index: true, lazy: page(() => import('./pages/admin/DashboardPage.jsx')) },
+              { path: 'cinemas', lazy: page(() => import('./pages/admin/CinemasPage.jsx')) },
+              { path: 'showtimes', lazy: page(() => import('./pages/admin/ShowtimesPage.jsx')) },
             ],
           },
           // Gắn guard theo quyền của từng trang khi thêm các route bên dưới.
@@ -62,12 +64,10 @@ export const routes = [
             element: <RequireAuth roles={['admin']} />,
             children: [
               { path: 'users', lazy: page(() => import('./pages/admin/UsersPage.jsx')) },
+              { path: 'movies', lazy: page(() => import('./pages/admin/MoviesPage.jsx')) },
+              { path: 'pricing', lazy: page(() => import('./pages/admin/PricingPage.jsx')) },
             ],
           },
-          // TV2: { path: 'cinemas', lazy: page(() => import('./pages/admin/CinemasPage.jsx')) },
-          // TV2: { path: 'movies', lazy: page(() => import('./pages/admin/MoviesPage.jsx')) },
-          // TV2: { path: 'showtimes', lazy: page(() => import('./pages/admin/ShowtimesPage.jsx')) },
-          // TV2: { path: 'pricing', lazy: page(() => import('./pages/admin/PricingPage.jsx')) },
           // Mọi vai trò quản trị, kể cả staff, đều soát vé được.
           { path: 'check-in', lazy: page(() => import('./pages/admin/CheckInPage.jsx')) },
         ],

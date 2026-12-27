@@ -56,6 +56,7 @@ export function useTableParams({ defaultPageSize = 20, defaultSort, allowedFilte
     setPage: (p) => update({ page: p > 1 ? p : undefined }),
     setSort: (s) => update({ sort: s.key, dir: s.dir, page: undefined }),
     setFilter: (key, value) => update({ [key]: value, page: undefined }),
+    setFilters: (values) => update({ ...values, page: undefined }),
     query: { ...filters, page, pageSize, sort: sort ? `${sort.key}:${sort.dir}` : undefined },
   };
 }
