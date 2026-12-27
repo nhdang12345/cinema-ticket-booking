@@ -28,9 +28,11 @@ export function createEmailQueue(db, sendEmail) {
 
         const attempts = job.attempts + 1;
         let status = 'sent';
+        let reason;
         try {
           await sendEmail(job.payload, job.id);
-        } catch {
+        } catch (err) {
+          reason = err.code ?? err.name;
           status = attempts < maxAttempts ? 'queued' : 'failed';
         }
 
@@ -41,7 +43,7 @@ export function createEmailQueue(db, sendEmail) {
             ? { next_attempt_at: trx.raw("clock_timestamp() + (? * interval '1 second')", [15 * attempts]) }
             : { payload: null }),
         });
-        return { notificationId: job.id, attempts, status };
+        return { notificationId: job.id, attempts, status, ...(reason && { reason }) };
       });
     },
   };
@@ -56,7 +58,7 @@ export function startEmailWorker(queue, logger) {
     active = queue.deliverNext()
       .then((result) => {
         if (result?.status === 'queued' || result?.status === 'failed') {
-          logger.warn(result, 'Email SMTP delivery unsuccessful');
+          logger.warn(result, 'Email delivery unsuccessful');
         }
       })
       .catch(() => logger.error('Email queue processing failed'))

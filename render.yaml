@@ -105,10 +105,9 @@ services:
       # Đặt thủ công trên Render bằng cặp khóa từ npm run keys:service
       - key: SERVICE_AUTH_PUBLIC_KEY
         sync: false
-      # TODO: chưa có SMTP thật. Service khởi động được nhưng gửi mail sẽ lỗi.
-      - key: SMTP_HOST
-        value: smtp.invalid
-      - key: SMTP_PORT
-        value: "587"
+      # Gửi qua API của Brevo vì gói miễn phí chặn cổng SMTP. Đặt thủ công trên Render.
+      - key: BREVO_API_KEY
+        sync: false
+      # Dạng: Cinema <email đã xác minh ở Brevo → Senders>
       - key: MAIL_FROM
-        value: Cinema <no-reply@cinema.local>
+        sync: false

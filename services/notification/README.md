@@ -1,6 +1,6 @@
 # Notification · Email xác thực và vé QR
 
-Dịch vụ nhận yêu cầu từ Core, lưu vào PostgreSQL rồi gửi qua Nodemailer. Môi trường development dùng Mailpit. Vé có một ảnh PNG QR cho mỗi đơn vị ghế và hiển thị giờ chiếu theo giờ Việt Nam.
+Dịch vụ nhận yêu cầu từ Core, lưu vào PostgreSQL rồi gửi qua SMTP (Nodemailer) hoặc API của Brevo. Môi trường development dùng Mailpit. Vé có một ảnh PNG QR cho mỗi đơn vị ghế và hiển thị giờ chiếu theo giờ Việt Nam.
 
 ## Chạy với Compose
 
@@ -14,6 +14,18 @@ npm test -w services/notification
 API dịch vụ ở `http://localhost:4002`. Mở hộp thư [Mailpit](http://localhost:8025) để xem hai mẫu email. Compose dùng CSDL `cinema_notification` và SMTP `mailpit:1025`. Service tự tạo schema `notification` và chạy migration khi khởi động.
 
 Khi chạy `npm run dev -w services/notification` ngoài Docker, giữ `db` và `mailpit` đang chạy. Dùng `DATABASE_URL_NOTIFICATION`, `SMTP_HOST=localhost` và `SMTP_PORT=1025` trong `.env`.
+
+## Cách gửi email
+
+| Môi trường | Cấu hình | Mã QR trong vé |
+| --- | --- | --- |
+| Local, CI | `SMTP_HOST`, `SMTP_PORT` trỏ tới Mailpit | Ảnh nhúng trong nội dung thư |
+| Render | `BREVO_API_KEY` | File PNG đính kèm, tên file có số ghế |
+
+Có `BREVO_API_KEY` thì service gửi qua [API của Brevo](https://developers.brevo.com/reference/send-transac-email) và bỏ qua `SMTP_*`. Lý do: gói miễn phí của Render [chặn cổng SMTP](https://render.com/docs/outbound-connections). API này không hỗ trợ ảnh nhúng bằng `cid:` nên mã QR được đính kèm.
+
+- Key chỉ cần quyền gửi email giao dịch. `MAIL_FROM` phải là địa chỉ đã xác minh ở Brevo → Senders.
+- Gửi lỗi thì log có `reason`, ví dụ `BREVO_401_unauthorized` (sai key hoặc IP bị chặn), `BREVO_403_permission_denied` (thiếu quyền hoặc tài khoản chưa kích hoạt), `ECONNECTION` (SMTP). Log không chứa địa chỉ người nhận.
 
 ## API
 
@@ -59,8 +71,8 @@ Core gửi `X-Service-Api-Key` với giá trị `NOTIFICATION_API_KEY`, token se
 }
 ```
 
-Core cấp link xác thực và token QR. Notification dùng payload để trình bày nội dung email. Hàng đợi thử gửi tối đa 3 lần, chờ 15 rồi 30 giây sau lỗi SMTP. Khi chuyển sang `sent` hoặc `failed`, service xóa payload chứa dữ liệu nhạy cảm và giữ ID, hash cùng trạng thái để xử lý yêu cầu lặp.
+Core cấp link xác thực và token QR. Notification dùng payload để trình bày nội dung email. Hàng đợi thử gửi tối đa 3 lần, chờ 15 rồi 30 giây sau lỗi gửi. Khi chuyển sang `sent` hoặc `failed`, service xóa payload chứa dữ liệu nhạy cảm và giữ ID, hash cùng trạng thái để xử lý yêu cầu lặp.
 
-Các worker khóa hàng bằng PostgreSQL để tránh gửi đồng thời. SMTP xác nhận việc nhận thư và PostgreSQL ghi trạng thái trong hai hệ thống riêng. Nếu tiến trình dừng giữa hai thao tác, lần gửi lại có thể tạo thêm bản sao với cùng `Message-ID`.
+Các worker khóa hàng bằng PostgreSQL để tránh gửi đồng thời. Máy chủ email xác nhận việc nhận thư và PostgreSQL ghi trạng thái trong hai hệ thống riêng. Nếu tiến trình dừng giữa hai thao tác, lần gửi lại có thể tạo thêm bản sao (qua SMTP thì cùng `Message-ID`).
 
 Chạy test PostgreSQL của hàng đợi bằng `npm test -w services/notification` khi `DATABASE_URL_TEST` trỏ vào `cinema_test`. Test tạo schema riêng và không dùng dữ liệu phát triển.

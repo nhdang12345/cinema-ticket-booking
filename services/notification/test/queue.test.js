@@ -49,12 +49,12 @@ describe.skipIf(!databaseUrl)('email queue with PostgreSQL', () => {
   });
 
   it('retries delivery, then drops the payload after the final failure', async () => {
-    const queue = createEmailQueue(db, send.mockRejectedValue(new Error('SMTP unavailable')));
+    const queue = createEmailQueue(db, send.mockRejectedValue(Object.assign(new Error('SMTP unavailable'), { code: 'ECONNECTION' })));
     const { notificationId } = await queue.enqueue('retry', payload);
 
     for (const attempts of [1, 2, 3]) {
       await expect(queue.deliverNext()).resolves.toEqual({
-        notificationId, attempts, status: attempts === 3 ? 'failed' : 'queued',
+        notificationId, attempts, status: attempts === 3 ? 'failed' : 'queued', reason: 'ECONNECTION',
       });
       await expect(queue.deliverNext()).resolves.toBeNull();
       await db('email_jobs').where({ id: notificationId }).update({ next_attempt_at: db.fn.now() });
