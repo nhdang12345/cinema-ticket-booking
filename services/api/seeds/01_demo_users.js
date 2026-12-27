@@ -1,7 +1,9 @@
 import bcrypt from 'bcrypt';
+import { demoCinemaReplacements } from '../src/booking-demo-data.js';
 
-export const DEMO_CINEMA_A_ID = '21000000-0000-4000-8000-000000000001';
-export const DEMO_CINEMA_B_ID = '21000000-0000-4000-8000-000000000002';
+const [cinemaA, cinemaB] = demoCinemaReplacements;
+export const DEMO_CINEMA_A_ID = cinemaA.legacyId;
+export const DEMO_CINEMA_B_ID = cinemaB.legacyId;
 
 /**
  * Seed 5 tài khoản demo cho các vai trò (mật khẩu chung: Demo@1234).
@@ -11,6 +13,8 @@ export async function seed(knex) {
   const cost = Number(process.env.BCRYPT_COST ?? 10);
   const passwordHash = await bcrypt.hash('Demo@1234', cost);
   const now = new Date();
+  const cinemas = new Set(await knex('cinemas').whereIn('id', [DEMO_CINEMA_A_ID, DEMO_CINEMA_B_ID]).pluck('id'));
+  const preferredId = ({ legacyId, replacementId }) => cinemas.has(legacyId) ? legacyId : replacementId;
 
   const demoUsers = [
     {
@@ -30,7 +34,7 @@ export async function seed(knex) {
       full_name: 'Quản lý Rạp A',
       phone: '0900000002',
       role: 'manager',
-      cinema_id: DEMO_CINEMA_A_ID,
+      cinema_id: preferredId(cinemaA),
       email_verified_at: now,
     },
     {
@@ -40,7 +44,7 @@ export async function seed(knex) {
       full_name: 'Quản lý Rạp B',
       phone: '0900000003',
       role: 'manager',
-      cinema_id: DEMO_CINEMA_B_ID,
+      cinema_id: preferredId(cinemaB),
       email_verified_at: now,
     },
     {
@@ -50,7 +54,7 @@ export async function seed(knex) {
       full_name: 'Nhân viên Soát vé Rạp A',
       phone: '0900000004',
       role: 'staff',
-      cinema_id: DEMO_CINEMA_A_ID,
+      cinema_id: preferredId(cinemaA),
       email_verified_at: now,
     },
     {
