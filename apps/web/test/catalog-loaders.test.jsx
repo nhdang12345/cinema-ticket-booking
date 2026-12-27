@@ -56,6 +56,17 @@ describe('catalog route loaders', () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
+  it('prefetches showtimes only after the URL has a search criterion', async () => {
+    const fetch = vi.spyOn(catalogApi, 'showtimes').mockResolvedValue(result);
+    const loader = createCatalogLoader('showtimes', { client });
+    loader(request('?page=2&sort=startsAt:desc'));
+    expect(fetch).not.toHaveBeenCalled();
+    loader(request('?date=2026-12-28'));
+    await waitFor(() => expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ date: '2026-12-28' }), expect.any(AbortSignal),
+    ));
+  });
+
   it('preserves page-level error handling when prefetch fails', async () => {
     vi.spyOn(catalogApi, 'movies').mockRejectedValue(new Error('offline'));
     const query = readCatalogParams(new URLSearchParams(), 'movies').query;

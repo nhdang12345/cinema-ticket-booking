@@ -5,8 +5,6 @@ import { catalogFilterDefaults, catalogFilterSchemas, MOVIE_SORTS } from './para
 import { useGenres } from './hooks.js';
 import { MovieSearch } from './MovieSearch.jsx';
 
-const selectClass = 'h-11 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring';
-
 export function MovieToolbar({ browser }) {
   const genres = useGenres();
   const form = useForm({ values: catalogFilterDefaults('movies', browser.values), resolver: zodResolver(catalogFilterSchemas.movies) });
@@ -14,24 +12,24 @@ export function MovieToolbar({ browser }) {
   const autoSubmit = () => { void form.handleSubmit(submit)(); };
   return (
     <form aria-label="Bộ lọc phim" noValidate onSubmit={form.handleSubmit(submit)}
-      className="grid grid-cols-2 items-start gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.33fr)_minmax(10rem,0.42fr)]">
+      className="catalog-toolbar grid grid-cols-2 items-start gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(8rem,0.33fr)_minmax(10rem,0.42fr)]">
       <div className="col-span-2 min-w-0 sm:col-span-1">
         <Controller control={form.control} name="q" render={({ field, fieldState }) => (
           <MovieSearch value={field.value} onChange={field.onChange} onBlur={field.onBlur} inputRef={field.ref}
-            error={fieldState.error?.message} filters={browser.query} view={browser.view} />
+            error={fieldState.error?.message} view={browser.view} />
         )} />
       </div>
-      <label className="block min-w-0 text-sm font-medium"><span className="mb-2 block">Thể loại</span>
+      <label className="block min-w-0 text-sm font-medium"><span className="mb-1.5 block">Thể loại</span>
         <Controller control={form.control} name="genreId" render={({ field }) => (
-          <select {...field} aria-label="Thể loại" className={selectClass} onChange={(event) => { field.onChange(event); autoSubmit(); }}>
+          <select {...field} aria-label="Thể loại" className="catalog-control" onChange={(event) => { field.onChange(event); autoSubmit(); }}>
             <option value="">Tất cả thể loại</option>
             {field.value && !genres.data?.some((genre) => genre.id === field.value) && <option value={field.value}>Thể loại đã chọn</option>}
             {(genres.data ?? []).map((genre) => <option key={genre.id} value={genre.id}>{genre.name}</option>)}
           </select>
         )} />
       </label>
-      <label className="block min-w-0 text-sm font-medium"><span className="mb-2 block">Sắp xếp</span>
-        <select aria-label="Sắp xếp" className={selectClass} {...form.register('sort', { onChange: autoSubmit })}>
+      <label className="block min-w-0 text-sm font-medium"><span className="mb-1.5 block">Sắp xếp</span>
+        <select aria-label="Sắp xếp" className="catalog-control" {...form.register('sort', { onChange: autoSubmit })}>
           {MOVIE_SORTS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       </label>
