@@ -3,6 +3,10 @@ import knex from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import knexConfig from '../../knexfile.js';
 import { resetCatalog, seed } from '../../seeds/001_catalog_demo.js';
+import { seed as seedDemoUsers } from '../../seeds/01_demo_users.js';
+import { seedBookingDemo } from '../../src/booking-demo.js';
+import { createHoldService } from '../../src/modules/holds/service.js';
+import { createShowtimeService } from '../../src/modules/showtimes/service.js';
 
 const schema = `tv2_b1_${randomUUID().replaceAll('-', '')}`;
 const tables = [
@@ -388,4 +392,66 @@ describe('catalog reset on PostgreSQL', () => {
       await trx.rollback();
     }
   });
+});
+
+describe('booking demo on PostgreSQL', () => {
+  it('replaces the B2 fixtures, preserves other data and keeps the rolling schedule bookable', async () => {
+    const reference = new Date('2030-01-10T05:30:00Z');
+    const trx = await db.transaction();
+    try {
+      await resetCatalog(trx, reference);
+      await seedDemoUsers(trx);
+      const oldMovie = await trx('movies').orderBy('id').first();
+      const manualMovie = { ...oldMovie, id: randomUUID(), title: 'Phim nhập thủ công' };
+      await trx('movies').insert(manualMovie);
+      const result = await seedBookingDemo(trx, reference);
+      expect(result).toEqual({
+        movies: 10, provinces: 34, cinemas: 68, rooms: 136, seats: 7344, combos: 3,
+        legacyRemoved: { movies: 30, cinemas: 3, showtimes: 500, combos: 6 },
+        showtimesInserted: 2856, from: '2030-01-11', through: '2030-01-17',
+      });
+      expect(await trx('movies').where({ id: oldMovie.id }).first()).toBeUndefined();
+      expect(await trx('movies').where({ id: manualMovie.id }).first('title')).toEqual({ title: manualMovie.title });
+      const managerCinema = await trx('users as u').join('cinemas as c', 'c.id', 'u.cinema_id')
+        .where('u.email', 'manager.a@cinema.local').first('c.name', 'c.city');
+      expect(managerCinema).toEqual({ name: 'Cinema Demo Hồ Chí Minh · Trung tâm', city: 'Hồ Chí Minh' });
+      await seedDemoUsers(trx);
+      expect(await trx('users').where('email', 'manager.a@cinema.local').first('cinema_id'))
+        .toEqual({ cinema_id: '91000000-0000-4000-8000-00000000009e' });
+
+      const movie = await trx('movies').where({ title: 'Coco' }).first();
+      const showtimes = createShowtimeService(trx, { now: () => reference });
+      const { data, pagination } = await showtimes.listPublicShowtimes({
+        movieId: movie.id, sort: 'startsAt:asc', page: 1, pageSize: 20,
+      });
+      expect(pagination.total).toBeGreaterThan(100);
+      const [show] = data;
+      const resultDetails = await showtimes.getShowtime(show.id);
+      expect(resultDetails.seatPrices.map(({ seatType }) => seatType).sort()).toEqual(['double', 'standard', 'vip']);
+      const { seats } = await showtimes.getSeatMap(show.id);
+      expect(seats).toHaveLength(54);
+      expect(seats.find(({ seatType }) => seatType === 'double').capacity).toBe(2);
+      const holdService = createHoldService(trx, { tokenSecret: 'test-booking-demo-secret', now: () => reference });
+      const hold = await holdService.createHold({
+        showtimeId: show.id, seatIds: seats.slice(0, 2).map(({ id }) => id),
+        idempotencyKey: randomUUID(), ip: '127.0.0.1',
+      });
+      expect(hold.seatIds).toHaveLength(2);
+
+      expect((await seedBookingDemo(trx, reference)).showtimesInserted).toBe(0);
+      const customShowtimeId = randomUUID();
+      await trx('showtimes').insert({
+        id: customShowtimeId, movie_id: movie.id, room_id: show.roomId, format: '2D',
+        starts_at: '2030-01-18T04:00:00Z', ends_at: '2030-01-18T05:46:00Z', status: 'draft',
+      });
+      const next = await seedBookingDemo(trx, new Date('2030-01-11T05:30:00Z'));
+      expect(next.showtimesInserted).toBe(407);
+      expect(await trx('showtimes').where({ id: customShowtimeId }).first('status')).toEqual({ status: 'draft' });
+      expect(await trx('seat_holds').where({ id: hold.holdId }).first('status')).toEqual({ status: 'active' });
+      expect((await showtimes.getShowtime(show.id)).seatPrices).toEqual(resultDetails.seatPrices);
+    }
+    finally {
+      await trx.rollback();
+    }
+  }, 30000);
 });
