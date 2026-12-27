@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/AuthContext.jsx';
+import ProfileBookingHistory from '@/features/auth/ProfileBookingHistory.jsx';
 
 function ProfileDetails({ getProfile }) {
   const [profile, setProfile] = useState(null);
@@ -51,19 +52,25 @@ export default function ProfilePage() {
   const { user, isInitializing, getProfile } = useAuth();
 
   return (
-    <Card className="mx-auto max-w-md">
-      <CardHeader>
-        <CardTitle className="text-2xl">Hồ sơ cá nhân</CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        {isInitializing ? (
-          <p role="status">Đang kiểm tra phiên đăng nhập…</p>
-        ) : user ? (
-          <ProfileDetails key={user.id} getProfile={getProfile} />
-        ) : (
-          <Link to="/login" className="text-primary hover:underline">Đăng nhập để xem hồ sơ</Link>
-        )}
-      </CardContent>
-    </Card>
+    <div className="mx-auto max-w-md space-y-4">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-2xl">Hồ sơ cá nhân</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isInitializing ? (
+            <p role="status">Đang kiểm tra phiên đăng nhập…</p>
+          ) : user ? (
+            <ProfileDetails key={user.id} getProfile={getProfile} />
+          ) : (
+            <Link to="/login" className="text-primary hover:underline">Đăng nhập để xem hồ sơ</Link>
+          )}
+        </CardContent>
+      </Card>
+
+      {!isInitializing && user?.role === 'customer' && (
+        <ProfileBookingHistory key={user.id} userId={user.id} />
+      )}
+    </div>
   );
 }

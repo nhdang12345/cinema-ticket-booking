@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -17,7 +18,9 @@ const response = (status, body) => ({
 
 function mockAuth(refresh, handlers = {}) {
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (url, options) => {
-    const action = String(url).split('/').at(-1);
+    const { pathname } = new URL(url, window.location.origin);
+    if (pathname.endsWith('/me/bookings')) return response(200, { data: [] });
+    const action = pathname.split('/').at(-1);
     if (action === 'refresh') return refresh(options);
     if (!handlers[action]) throw new Error('Unexpected request: ' + action);
     return handlers[action](options);
@@ -26,10 +29,13 @@ function mockAuth(refresh, handlers = {}) {
 
 function renderRoute(path) {
   const memoryRouter = createMemoryRouter(routes, { initialEntries: [path] });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
-    <AuthProvider>
-      <RouterProvider router={memoryRouter} />
-    </AuthProvider>,
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <RouterProvider router={memoryRouter} />
+      </AuthProvider>
+    </QueryClientProvider>,
   );
   return memoryRouter;
 }
