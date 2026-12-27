@@ -71,7 +71,7 @@ test.describe('Khách vãng lai đặt vé', () => {
       await startSoon(showtime.id);
       const qrToken = await ticketToken(bookingId, 'A1');
       await loginAs('staff');
-      await page.goto('/admin/check-in');
+      await page.getByRole('link', { name: 'Soát vé', exact: true }).click();
       await page.getByRole('combobox', { name: /^Suất chiếu/ }).selectOption(showtime.id);
 
       const attendee = (label) => page.getByRole('row')
@@ -91,6 +91,7 @@ test.describe('Khách vãng lai đặt vé', () => {
       await scan();
       await expect(page.getByText('Vé đã được soát trước đó')).toBeVisible();
       await expectNoHorizontalOverflow(page);
+      await expect(page.getByText('Đăng nhập thành công')).toBeHidden(); // thông báo chung, không thuộc trang này
       await expectAccessible();
     });
   });
