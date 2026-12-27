@@ -15,6 +15,7 @@ const PAGES = [
   { name: 'hồ sơ', path: '/profile', widths: CUSTOMER_WIDTHS, role: 'customer' },
   { name: 'đổi mật khẩu', path: '/change-password', widths: CUSTOMER_WIDTHS, role: 'customer' },
   { name: 'tổng quan quản trị', path: '/admin', widths: ADMIN_WIDTHS, role: 'admin' },
+  { name: 'quản lý người dùng', path: '/admin/users', widths: ADMIN_WIDTHS, role: 'admin' },
 ];
 
 /** Các phần tử tràn ra ngoài mép phải, để biết ngay cần sửa chỗ nào. Mảng rỗng là đạt. */

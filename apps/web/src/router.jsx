@@ -48,7 +48,12 @@ export const router = createBrowserRouter([
             ],
           },
           // Gắn guard theo quyền của từng trang khi thêm các route bên dưới.
-          // TV1: { path: 'users', lazy: page(() => import('./pages/admin/UsersPage.jsx')) },
+          {
+            element: <RequireAuth roles={['admin']} />,
+            children: [
+              { path: 'users', lazy: page(() => import('./pages/admin/UsersPage.jsx')) },
+            ],
+          },
           // TV2: { path: 'cinemas', lazy: page(() => import('./pages/admin/CinemasPage.jsx')) },
           // TV2: { path: 'movies', lazy: page(() => import('./pages/admin/MoviesPage.jsx')) },
           // TV2: { path: 'showtimes', lazy: page(() => import('./pages/admin/ShowtimesPage.jsx')) },
