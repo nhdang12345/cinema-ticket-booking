@@ -26,7 +26,7 @@ async function waitForVerificationHash(request, email) {
 }
 
 test.describe('Xác thực email', () => {
-  test('đăng ký, nhận email, xác thực rồi đăng nhập', async ({ page, request, expectAccessible }, testInfo) => {
+  test('đăng ký, nhận email, xác thực rồi xem hồ sơ sau đăng nhập', async ({ page, request, expectAccessible }, testInfo) => {
     const email = `e2e-${testInfo.project.name}-${Date.now()}@cinema.local`;
 
     await page.goto('/register');
@@ -55,6 +55,12 @@ test.describe('Xác thực email', () => {
     await page.getByLabel('Mật khẩu').fill(PASSWORD);
     await page.getByRole('button', { name: 'Đăng nhập' }).click();
     await expect(page).toHaveURL(/\/$/);
+
+    await page.goto('/profile');
+    await expect(page).toHaveURL(/\/profile$/);
+    await expect(page.getByText('Hồ sơ cá nhân', { exact: true })).toBeVisible();
+    await expect(page.getByText(email, { exact: true })).toBeVisible();
+    await expect(page.getByText('Đã xác thực', { exact: true })).toBeVisible();
   });
 
   test('link sai hiện thông báo và form gửi lại', async ({ page, expectAccessible }) => {
