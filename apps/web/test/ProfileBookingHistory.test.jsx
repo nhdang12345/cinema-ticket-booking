@@ -68,7 +68,7 @@ describe('A15: lịch sử đặt vé trong hồ sơ', () => {
     renderProfile();
 
     const detail = await screen.findByRole('link', {
-      name: 'Xem chi tiết đơn ABCDE12345',
+      name: 'Phim A15, đơn ABCDE12345',
     });
 
     expect(detail).toHaveTextContent('Phim A15');
@@ -105,7 +105,7 @@ describe('A15: lịch sử đặt vé trong hồ sơ', () => {
     expect(await screen.findByRole('alert')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Thử lại' }));
 
-    expect(await screen.findByRole('link', { name: 'Xem chi tiết đơn ABCDE12345' }))
+    expect(await screen.findByRole('link', { name: 'Phim A15, đơn ABCDE12345' }))
       .toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
