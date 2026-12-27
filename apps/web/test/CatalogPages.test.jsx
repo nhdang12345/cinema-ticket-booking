@@ -45,7 +45,7 @@ describe('movie browsing layout', () => {
     const before = movieRequests().length;
     await user.click(screen.getByRole('link', { name: 'Sắp chiếu', exact: true }));
     expect(await screen.findByRole('link', { name: /Hành Trình Mới/ })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Đêm Trăng/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Đêm Trăng', exact: true })).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sắp chiếu', exact: true })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('combobox', { name: 'Tìm tên phim' })).toBe(search);
     expect(movieRequests()).toHaveLength(before);
@@ -59,7 +59,7 @@ describe('movie browsing layout', () => {
     environment.handler = (path, query) => path === '/movies' && query.get('sort') === 'title:asc'
       ? new Promise((done) => { resolve = done; }) : environment.defaultHandler(path, query);
     renderPage();
-    const previousCard = await screen.findByRole('link', { name: 'Đêm Trăng' });
+    const previousCard = await screen.findByRole('link', { name: /Đêm Trăng/ });
     await userEvent.setup().selectOptions(screen.getByLabelText('Sắp xếp'), 'title:asc');
     await screen.findByText('Đang cập nhật phim…');
     expect(previousCard).toBeInTheDocument();
@@ -67,14 +67,14 @@ describe('movie browsing layout', () => {
     expect(screen.queryByText('Đang tải kết quả…')).not.toBeInTheDocument();
 
     await act(async () => resolve(response(list([{ ...movie, title: 'Kết quả mới' }]))));
-    expect(await screen.findByRole('link', { name: 'Kết quả mới' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Kết quả mới/ })).toBeInTheDocument();
     expect(screen.queryByText('Đang cập nhật phim…')).not.toBeInTheDocument();
   });
 
   it('submits and clears the query from the search input while staying in the selected phase', async () => {
     const user = userEvent.setup();
     renderPage('/movies?view=upcoming');
-    await screen.findByRole('link', { name: 'Hành Trình Mới' });
+    await screen.findByRole('link', { name: /Hành Trình Mới/ });
     const search = screen.getByRole('combobox', { name: 'Tìm tên phim' });
     await user.type(search, 'Hành{Enter}');
     await waitFor(() => expect(movieRequests().at(-1).query.get('q')).toBe('Hành'));
@@ -90,9 +90,9 @@ describe('movie browsing layout', () => {
     const rows = Array.from({ length: 13 }, (_, index) => ({ ...movie, id: `11111111-1111-4111-8111-${String(index).padStart(12, '0')}`, title: `Phim ${index + 1}` }));
     environment.handler = (path, query) => path === '/movies' ? response(list(rows)) : environment.defaultHandler(path, query);
     renderPage();
-    await screen.findByRole('link', { name: 'Phim 1' });
-    expect(screen.getAllByRole('link', { name: /^Phim \d+$/ })).toHaveLength(8);
-    expect(screen.queryByRole('link', { name: 'Phim 9' })).not.toBeInTheDocument();
+    await screen.findByRole('link', { name: /Phim 1\b/ });
+    expect(screen.getAllByRole('link', { name: /Phim \d+\b/ })).toHaveLength(8);
+    expect(screen.queryByRole('link', { name: /Phim 9\b/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Trang sau' }));
     expect(await screen.findByRole('link', { name: /Phim 13/ })).toBeInTheDocument();
     expect(screen.getByLabelText('Địa chỉ')).toHaveTextContent('page=2');
@@ -109,13 +109,12 @@ describe('movie browsing layout', () => {
     expect(movieRequests()).toHaveLength(1);
   });
 
-  it('loads the synopsis for a visible movie and makes the full card a detail link', async () => {
-    environment.handler = (path) => path === '/movies'
-      ? response(list([{ ...movie, synopsis: undefined }])) : environment.defaultHandler(path);
+  it('renders the list synopsis inside the full card link without requesting movie details', async () => {
     renderPage();
-    const card = await screen.findByRole('link', { name: movie.title });
+    const card = await screen.findByRole('link', { name: /Đêm Trăng.*Nội dung phim Đêm Trăng/ });
     expect(card).toHaveAttribute('href', `/movies/${movie.id}`);
-    expect(await within(card).findByText(movie.synopsis)).toBeInTheDocument();
+    expect(within(card).getByText(movie.synopsis)).toBeInTheDocument();
+    expect(environment.requests.filter(({ path }) => path.startsWith('/movies/'))).toEqual([]);
     expect(within(card).getByText('01/01/2020')).toBeInTheDocument();
     expect(within(card).queryByText('Xem lịch chiếu')).not.toBeInTheDocument();
   });
@@ -198,7 +197,7 @@ describe('movie browsing layout', () => {
       ? response(list(query.get('page') === '1' ? [showtime] : [second], Number(query.get('page')), 2))
       : environment.defaultHandler(path, query);
     renderPage('/movies');
-    await user.click(await screen.findByRole('link', { name: movie.title }));
+    await user.click(await screen.findByRole('link', { name: /Đêm Trăng/ }));
     await user.click(await screen.findByRole('link', { name: 'Đặt vé' }));
     const dateGroup = await screen.findByRole('group', { name: 'Ngày chiếu' });
     expect(screen.getByRole('button', { name: 'Tiếp tục chọn ghế' })).toBeDisabled();
@@ -210,7 +209,7 @@ describe('movie browsing layout', () => {
     expect(within(summary).getByText('Hà Nội · Rạp Thủ Đô')).toBeInTheDocument();
     expect(within(summary).getByRole('link', { name: 'Tiếp tục chọn ghế' })).toHaveAttribute('href', `/booking/${second.id}`);
 
-    await user.click(screen.getByRole('button', { name: 'Thành phố, Hà Nội' }));
+    await user.click(screen.getByRole('button', { name: 'Thành phố Hà Nội' }));
     await user.click(within(screen.getByRole('group', { name: 'Thành phố' })).getByRole('button', { name: 'TP.HCM' }));
     expect(within(summary).getByRole('button', { name: 'Tiếp tục chọn ghế' })).toBeDisabled();
     expect(screen.getByLabelText('Địa chỉ')).not.toHaveTextContent('showtimeId=');

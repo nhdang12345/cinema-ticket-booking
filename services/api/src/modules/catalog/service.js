@@ -68,8 +68,8 @@ export function createCatalogService(db, { now } = {}) {
     }
     return rows.map((row) => ({
       id: row.id, title: row.title, posterUrl: row.poster_url, durationMinutes: row.duration_minutes,
-      releaseDate: row.release_date, genres: byMovie.get(row.id) ?? [],
-      ...(admin || detail ? { synopsis: row.synopsis, trailerUrl: row.trailer_url } : {}),
+      releaseDate: row.release_date, genres: byMovie.get(row.id) ?? [], synopsis: row.synopsis,
+      ...(admin || detail ? { trailerUrl: row.trailer_url } : {}),
       ...(admin ? { isActive: row.is_active } : {}),
     }));
   }

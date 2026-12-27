@@ -4,7 +4,6 @@ import { Film } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/format.js';
 import { moviePhase } from './browse.js';
-import { useMovie } from './hooks.js';
 
 export function CatalogResults({ query, emptyText, emptyHelp = 'Thử đổi ngày, rạp hoặc bớt bộ lọc để xem thêm kết quả.', onReset, children }) {
   if (query.isPending) {
@@ -85,15 +84,12 @@ export function MovieGrid({ movies, headingLevel = 'h2' }) {
 }
 
 function MovieCatalogCard({ movie }) {
-  const detail = useMovie(movie.synopsis === undefined ? movie.id : undefined);
-  const synopsis = movie.synopsis ?? detail.data?.synopsis;
-
   return (
-    <Link to={`/movies/${movie.id}`} aria-labelledby={`movie-title-${movie.id}`}
+    <Link to={`/movies/${movie.id}`}
       className="group grid h-full grid-cols-[clamp(4.75rem,25vw,8rem)_minmax(0,1fr)] items-start gap-3 rounded-xl border p-3 outline-none hover:border-primary/60 hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-4 sm:p-4">
       <MoviePoster movie={movie} />
       <div className="min-w-0 space-y-2">
-        <h2 id={`movie-title-${movie.id}`} className="break-words text-base font-semibold leading-snug group-hover:underline sm:text-lg">
+        <h2 className="break-words text-base font-semibold leading-snug group-hover:underline sm:text-lg">
           {movie.title}
         </h2>
         <p className="break-words text-sm text-muted-foreground">
@@ -102,7 +98,7 @@ function MovieCatalogCard({ movie }) {
         <p className="text-sm text-muted-foreground">
           Khởi chiếu <time dateTime={movie.releaseDate} className="tabular-nums">{formatDate(movie.releaseDate)}</time>
         </p>
-        <p className="line-clamp-3 min-h-[3lh] break-words text-sm leading-relaxed">{synopsis}</p>
+        <p className="line-clamp-3 min-h-[3lh] break-words text-sm leading-relaxed">{movie.synopsis}</p>
       </div>
     </Link>
   );
