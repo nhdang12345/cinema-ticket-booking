@@ -3,7 +3,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { DataTable } from '@/components/DataTable.jsx';
 import { Button } from '@/components/ui/button';
-import { listCinemaOptions, listUsers, updateUserAccess } from '@/features/users/api.js';
+import {
+  listCinemaOptions,
+  listUsers,
+  lockUser,
+  unlockUser,
+  updateUserAccess,
+} from '@/features/users/api.js';
 
 const PAGE_SIZE = 20;
 const USERS_QUERY_KEY = ['admin', 'users'];
@@ -113,6 +119,29 @@ export default function UsersPage() {
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState(null);
 
+  const queryClient = useQueryClient();
+
+  const changeLockStatus = useMutation({
+    mutationFn: ({ userId, locked }) => locked ? unlockUser(userId) : lockUser(userId),
+    onSuccess: async (_result, { locked }) => {
+      await queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
+      toast.success(locked ? 'Đã mở khóa tài khoản' : 'Đã khóa tài khoản');
+    },
+    onError: (error) => {
+      toast.error(error.message);
+    },
+  });
+
+  function handleLockStatus(user) {
+    const locked = Boolean(user.lockedAt);
+
+    if (!locked && !window.confirm(`Khóa tài khoản ${user.fullName}?`)) {
+      return;
+    }
+
+    changeLockStatus.mutate({ userId: user.id, locked });
+  }
+
   const users = useQuery({
     queryKey: [...USERS_QUERY_KEY, page, PAGE_SIZE],
     queryFn: ({ signal }) => listUsers({ page, pageSize: PAGE_SIZE, signal }),
@@ -137,20 +166,47 @@ export default function UsersPage() {
       },
     },
     {
+      key: 'lockedAt',
+      header: 'Trạng thái',
+      render: (user) => user.lockedAt ? 'Đã khóa' : 'Đang mở',
+    },
+    {
       key: 'actions',
       header: 'Thao tác',
-      render: (user) => user.role === 'admin' ? '—' : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          aria-label={`Chỉnh quyền cho ${user.fullName}`}
-          onClick={() => setEditing(user)}
-          disabled={Boolean(editing)}
-        >
-          Chỉnh quyền
-        </Button>
-      ),
+      render: (user) => {
+        if (user.role === 'admin') return '—';
+
+        const locked = Boolean(user.lockedAt);
+        const actionLabel = locked ? 'Mở khóa' : 'Khóa';
+        const pending = changeLockStatus.isPending
+          && changeLockStatus.variables?.userId === user.id;
+        const disabled = Boolean(editing) || changeLockStatus.isPending;
+
+        return (
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={`Chỉnh quyền cho ${user.fullName}`}
+              onClick={() => setEditing(user)}
+              disabled={disabled}
+            >
+              Chỉnh quyền
+            </Button>
+            <Button
+              type="button"
+              variant={locked ? 'outline' : 'destructive'}
+              size="sm"
+              aria-label={`${actionLabel} tài khoản ${user.fullName}`}
+              onClick={() => handleLockStatus(user)}
+              disabled={disabled}
+            >
+              {pending ? 'Đang xử lý…' : actionLabel}
+            </Button>
+          </div>
+        );
+      },
     },
   ];
 

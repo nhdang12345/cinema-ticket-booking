@@ -107,4 +107,48 @@ describe('A11: quản lý người dùng', () => {
     expect(await within(row).findByText('Chưa gán')).toBeInTheDocument();
     expect(JSON.parse(save.mock.calls[1][1].body)).toEqual({ role: 'customer', cinemaId: null });
   }, 12000);
+
+  it('A13: xác nhận khóa, mở khóa và cập nhật trạng thái trong bảng', async () => {
+    const user = userEvent.setup();
+    let record = { ...account, lockedAt: null };
+    const confirm = vi.spyOn(window, 'confirm')
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(true);
+    const lock = vi.fn((_url, options) => {
+      expect(options.method).toBe('PATCH');
+      record = { ...record, lockedAt: '2026-01-01T08:00:00.000Z' };
+      return response(204);
+    });
+    const unlock = vi.fn((_url, options) => {
+      expect(options.method).toBe('PATCH');
+      record = { ...record, lockedAt: null };
+      return response(204);
+    });
+
+    draw('admin', {
+      '/admin/users': () => response(200, { data: [record, admin], pagination: { total: 2 } }),
+      '/admin/cinemas': () => response(200, { data: [], pagination: { totalPages: 0 } }),
+      '/admin/users/user-1/lock': lock,
+      '/admin/users/user-1/unlock': unlock,
+    });
+
+    const lockButton = await screen.findByRole('button', { name: 'Khóa tài khoản Nguyễn Bình' }, waitForPage);
+    const adminRow = screen.getByRole('row', { name: /Quản trị A11/ });
+    expect(within(adminRow).queryByRole('button', { name: /khóa tài khoản/i })).not.toBeInTheDocument();
+
+    await user.click(lockButton);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(lock).not.toHaveBeenCalled();
+
+    await user.click(lockButton);
+    const row = screen.getByRole('row', { name: /Nguyễn Bình/ });
+    expect(await within(row).findByText('Đã khóa')).toBeInTheDocument();
+    expect(lock).toHaveBeenCalledTimes(1);
+
+    const unlockButton = within(row).getByRole('button', { name: 'Mở khóa tài khoản Nguyễn Bình' });
+    await waitFor(() => expect(unlockButton).toBeEnabled());
+    await user.click(unlockButton);
+    expect(await within(row).findByText('Đang mở')).toBeInTheDocument();
+    expect(unlock).toHaveBeenCalledTimes(1);
+  }, 12000);
 });

@@ -57,6 +57,13 @@ export function toSafeUser(user) {
   };
 }
 
+export function toAdminUser(user) {
+  return {
+    ...toSafeUser(user),
+    lockedAt: user.locked_at ?? null,
+  };
+}
+
 export const verifyEmailSchema = z.object({
   token: z.string({ required_error: 'Token xác thực là bắt buộc' }).trim().min(1, 'Token không hợp lệ'),
 });

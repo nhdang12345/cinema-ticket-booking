@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import bcrypt from 'bcrypt';
 import { AppError } from '../../utils/errors.js';
-import { toSafeUser } from './auth.schemas.js';
+import { toAdminUser, toSafeUser } from './auth.schemas.js';
 import {
   generateRefreshToken,
   generateVerificationToken,
@@ -354,7 +354,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
       const { rows, total } = await repo.listUsers({ page, pageSize });
 
       return {
-        data: rows.map(toSafeUser),
+        data: rows.map(toAdminUser),
         pagination: {
           page,
           pageSize,
@@ -378,13 +378,13 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
           }
 
           if (user.role === access.role && user.cinema_id === access.cinemaId) {
-            return { data: toSafeUser(user) };
+            return { data: toAdminUser(user) };
           }
 
           const updatedUser = await repo.updateUserAccess(user.id, access, trx);
           await repo.revokeUserRefreshTokens(user.id, trx);
 
-          return { data: toSafeUser(updatedUser) };
+          return { data: toAdminUser(updatedUser) };
         });
       } catch (err) {
         if (err?.code === '23503' && err?.constraint === 'users_cinema_id_fk') {
@@ -413,6 +413,26 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
 
         await repo.markUserLocked(user.id, trx);
         await repo.revokeUserRefreshTokens(user.id, trx);
+      });
+    },
+
+    async unlockUser(userId) {
+      await db.transaction(async (trx) => {
+        const user = await repo.findUserByIdForUpdate(userId, trx);
+
+        if (!user) {
+          throw new AppError(404, 'USER_NOT_FOUND', 'Không tìm thấy tài khoản');
+        }
+
+        if (user.role === 'admin') {
+          throw new AppError(
+            403,
+            'CANNOT_UNLOCK_ADMIN',
+            'Không thể mở khóa tài khoản quản trị viên',
+          );
+        }
+
+        await repo.markUserUnlocked(user.id, trx);
       });
     },
   };
