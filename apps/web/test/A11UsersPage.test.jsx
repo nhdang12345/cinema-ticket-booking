@@ -89,7 +89,7 @@ describe('A11: quản lý người dùng', () => {
     await user.click(await screen.findByRole('button', { name: 'Chỉnh quyền cho Nguyễn Bình' }, waitForPage));
     await user.selectOptions(screen.getByLabelText('Vai trò'), 'staff');
     expect(screen.getByRole('button', { name: 'Lưu thay đổi' })).toBeDisabled();
-    await screen.findByRole('option', { name: cinema.name });
+    await within(screen.getByLabelText('Cụm rạp')).findByRole('option', { name: cinema.name });
     await user.selectOptions(screen.getByLabelText('Cụm rạp'), cinema.id);
     await user.click(screen.getByRole('button', { name: 'Lưu thay đổi' }));
 
@@ -150,5 +150,64 @@ describe('A11: quản lý người dùng', () => {
     await user.click(unlockButton);
     expect(await within(row).findByText('Đang mở')).toBeInTheDocument();
     expect(unlock).toHaveBeenCalledTimes(1);
+  }, 12000);
+
+  it('A14: áp dụng bộ lọc từ trang 2, làm mới sau mở khóa và xóa bộ lọc', async () => {
+    const user = userEvent.setup();
+    let record = { ...account, role: 'staff', cinemaId: cinema.id, lockedAt: '2026-01-01T08:00:00.000Z' };
+    const list = vi.fn((url) => {
+      if (url.searchParams.get('status') === 'locked') {
+        const data = record.lockedAt ? [record] : [];
+        return response(200, { data, pagination: { total: data.length } });
+      }
+      return response(200, { data: [record], pagination: { total: 21 } });
+    });
+    const unlock = vi.fn(() => {
+      record = { ...record, lockedAt: null };
+      return response(204);
+    });
+
+    draw('admin', {
+      '/admin/users': list,
+      '/admin/cinemas': () => response(200, { data: [cinema], pagination: { totalPages: 1 } }),
+      '/admin/users/user-1/unlock': unlock,
+    });
+
+    await screen.findByText(account.fullName, {}, waitForPage);
+    await user.click(screen.getByRole('button', { name: 'Trang sau' }));
+    await waitFor(() => expect(list.mock.lastCall[0].searchParams.get('page')).toBe('2'));
+    const search = screen.getByRole('searchbox', { name: 'Tên hoặc email' });
+    await user.type(search, '  Bình  ');
+    await user.selectOptions(screen.getByLabelText('Lọc theo vai trò'), 'staff');
+    await user.selectOptions(screen.getByLabelText('Lọc theo cụm rạp'), cinema.id);
+    await user.selectOptions(screen.getByLabelText('Lọc theo trạng thái'), 'locked');
+    expect(list.mock.lastCall[0].searchParams.has('q')).toBe(false);
+
+    await user.click(screen.getByRole('button', { name: 'Áp dụng' }));
+    await waitFor(() => {
+      const { searchParams } = list.mock.lastCall[0];
+      expect(searchParams.get('page')).toBe('1');
+      expect(searchParams.get('q')).toBe('Bình');
+      expect(searchParams.get('role')).toBe('staff');
+      expect(searchParams.get('cinemaId')).toBe(cinema.id);
+      expect(searchParams.get('status')).toBe('locked');
+    });
+
+    await user.click(await screen.findByRole('button', { name: 'Mở khóa tài khoản Nguyễn Bình' }));
+    expect(await screen.findByText('Không tìm thấy người dùng phù hợp')).toBeInTheDocument();
+    expect(unlock).toHaveBeenCalledTimes(1);
+    expect(list.mock.lastCall[0].searchParams.get('status')).toBe('locked');
+
+    await user.click(screen.getByRole('button', { name: 'Xóa bộ lọc' }));
+    expect(search).toHaveValue('');
+    await waitFor(() => {
+      const { searchParams } = list.mock.lastCall[0];
+      expect(searchParams.get('page')).toBe('1');
+      expect(searchParams.has('q')).toBe(false);
+      expect(searchParams.has('role')).toBe(false);
+      expect(searchParams.has('cinemaId')).toBe(false);
+      expect(searchParams.has('status')).toBe(false);
+    });
+    expect(await screen.findByText(account.fullName)).toBeInTheDocument();
   }, 12000);
 });

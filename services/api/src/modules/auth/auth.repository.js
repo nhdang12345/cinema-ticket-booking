@@ -173,17 +173,33 @@ export function createAuthRepository(db) {
         });
     },
 
-    async listUsers({ page, pageSize }) {
-      const rows = await db('users')
+    async listUsers({ page, pageSize, q, role, cinemaId, status }) {
+      const filtered = db('users');
+
+      if (q) {
+        const escaped = q.replace(/[\\%_]/g, '\\$&');
+        const pattern = `%${escaped}%`;
+        filtered.where(function matchNameOrEmail() {
+          this.whereILike('full_name', pattern).orWhereILike('email', pattern);
+        });
+      }
+
+      if (role) filtered.where({ role });
+      if (cinemaId) filtered.where({ cinema_id: cinemaId });
+      if (status === 'active') filtered.whereNull('locked_at');
+      if (status === 'locked') filtered.whereNotNull('locked_at');
+
+      const rowsQuery = filtered.clone()
         .select(
-          'id', 'email', 'full_name', 'phone', 'role', 'cinema_id', 'email_verified_at', 'locked_at', 'created_at', 'updated_at',
+          'id', 'email', 'full_name', 'phone', 'role', 'cinema_id',
+          'email_verified_at', 'locked_at', 'created_at', 'updated_at',
         )
         .orderBy('created_at', 'desc')
         .orderBy('id', 'asc')
         .limit(pageSize)
         .offset((page - 1) * pageSize);
-
-      const { total } = await db('users').count({ total: 'id' }).first();
+      const countQuery = filtered.clone().count({ total: 'id' }).first();
+      const [rows, { total }] = await Promise.all([rowsQuery, countQuery]);
 
       return { rows, total: Number(total) };
     },
