@@ -1,19 +1,24 @@
-import { createBrowserRouter } from 'react-router';
 import RequireAuth from './features/auth/RequireAuth.jsx';
 import CustomerLayout from './layouts/CustomerLayout.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
 import ErrorPage from './pages/ErrorPage.jsx';
 
 // Mỗi trang được tách thành một bundle riêng (lazy) theo yêu cầu hiệu năng mục 3.3.
-const page = (importer) => async () => ({ Component: (await importer()).default });
+const page = (importer, loadLoader) => async () => {
+  const [{ default: Component }, loader] = await Promise.all([importer(), loadLoader?.()]);
+  return { Component, ...(loader && { loader }) };
+};
+const catalogLoaders = () => import('./features/catalog/loaders.js');
+const routeLoading = <p role="status" className="p-6 text-muted-foreground">Đang mở trang…</p>;
 
-export const router = createBrowserRouter([
+export const routes = [
   {
     path: '/',
     Component: CustomerLayout,
     ErrorBoundary: ErrorPage,
+    hydrateFallbackElement: routeLoading,
     children: [
-      { index: true, lazy: page(() => import('./pages/HomePage.jsx')) },
+      { index: true, lazy: page(() => import('./pages/HomePage.jsx'), async () => (await catalogLoaders()).homeLoader) },
 
       { path: 'login', lazy: page(() => import('./pages/auth/LoginPage.jsx')) },
       { path: 'register', lazy: page(() => import('./pages/auth/RegisterPage.jsx')) },
@@ -25,8 +30,10 @@ export const router = createBrowserRouter([
           { path: 'change-password', lazy: page(() => import('./pages/auth/ChangePasswordPage.jsx')) },
         ],
       },
-      // TV2: { path: 'movies', lazy: page(() => import('./pages/movies/MovieListPage.jsx')) },
-      // TV2: { path: 'showtimes', lazy: page(() => import('./pages/showtimes/ShowtimesPage.jsx')) },
+      { path: 'movies', lazy: page(() => import('./pages/movies/MovieListPage.jsx'), async () => (await catalogLoaders()).movieListLoader) },
+      { path: 'movies/:id', lazy: page(() => import('./pages/movies/MovieDetailPage.jsx')) },
+      { path: 'movies/:id/book', lazy: page(() => import('./pages/movies/MovieBookingPage.jsx')) },
+      { path: 'showtimes', lazy: page(() => import('./pages/showtimes/ShowtimesPage.jsx'), async () => (await catalogLoaders()).showtimesLoader) },
       // TV3: { path: 'booking/:showtimeId', lazy: page(() => import('./pages/booking/BookingPage.jsx')) },
       // TV3: { path: 'tickets/lookup', lazy: page(() => import('./pages/booking/TicketLookupPage.jsx')) },
 
@@ -63,4 +70,4 @@ export const router = createBrowserRouter([
       },
     ],
   },
-]);
+];

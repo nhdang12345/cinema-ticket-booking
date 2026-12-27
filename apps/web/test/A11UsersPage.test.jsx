@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthContext.jsx';
-import { router } from '@/router.jsx';
+import { routes } from '@/router.jsx';
 
 const admin = { id: 'admin-1', role: 'admin', fullName: 'Quản trị A11', email: 'admin@example.com' };
 const account = { id: 'user-1', role: 'customer', fullName: 'Nguyễn Bình', email: 'binh@example.com', cinemaId: null };
@@ -26,7 +26,7 @@ function draw(role, handlers = {}) {
     return handlers[path](url, options);
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const memoryRouter = createMemoryRouter(router.routes, { initialEntries: ['/admin/users'] });
+  const memoryRouter = createMemoryRouter(routes, { initialEntries: ['/admin/users'] });
 
   render(
     <QueryClientProvider client={queryClient}>

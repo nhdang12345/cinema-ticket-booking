@@ -16,6 +16,7 @@
     "migrate:rollback": "knex migrate:rollback",
     "seed": "knex seed:run",
     "seed:reset": "node scripts/reset-catalog.js",
+    "seed:booking": "node scripts/seed-booking-demo.js",
     "openapi:generate": "node scripts/generate-openapi.js",
     "openapi:generate:b3": "node scripts/generate-cinemas-openapi.js",
     "openapi:check:b3": "node scripts/generate-cinemas-openapi.js --check",
