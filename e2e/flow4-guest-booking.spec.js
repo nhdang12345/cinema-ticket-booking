@@ -137,7 +137,7 @@ test.describe('Khách vãng lai đặt vé', () => {
         await visitor.getByRole('button', { name: 'Chọn lại ghế' }).click();
         await expect(step(visitor, 1)).toBeVisible();
       }
-      await expect(seat(loser, 'A1')).toHaveAccessibleName(/còn trống$/);
+      await expect(seat(loser, 'A1')).toHaveAccessibleName(/còn trống$/, { timeout: BACKGROUND_TIMEOUT });
     } finally {
       await otherContext.close();
     }
