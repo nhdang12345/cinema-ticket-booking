@@ -48,7 +48,7 @@ export default function ProfileBookingHistory({ userId }) {
                   <div className="min-w-0">
                     <Link
                       to={`/me/bookings/${encodeURIComponent(id)}`}
-                      aria-label={`Xem chi tiết đơn ${bookingCode}`}
+                      aria-label={`${showtime.movieTitle}, đơn ${bookingCode}`}
                       className="break-words font-medium text-primary hover:underline"
                     >
                       {showtime.movieTitle}
