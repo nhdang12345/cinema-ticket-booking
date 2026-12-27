@@ -8,6 +8,7 @@ import { createAuthenticate } from '../../src/middlewares/auth.js';
 import { createRateLimiters } from '../../src/middlewares/security.js';
 import * as authRepository from '../../src/modules/auth/auth.repository.js';
 import { createAuthRouter, createAuthRouters } from '../../src/modules/auth/auth.routes.js';
+import { signAccessToken } from '../../src/modules/auth/auth.tokens.js';
 
 const testDbUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL_TEST;
 const ALLOWED_ORIGIN = 'http://localhost:5173';
@@ -154,8 +155,49 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
       .get('/api/auth/me')
       .set('Authorization', `Bearer ${loginRes.body.accessToken}`);
     expect(meRes.status).toBe(200);
+    expect(meRes.headers['cache-control']).toContain('no-store');
     expect(meRes.body.user.email).toBe('me@cinema.local');
     expect(meRes.body.user.password_hash).toBeUndefined();
+  });
+
+  it.each(['JWT_ISSUER', 'JWT_AUDIENCE'])('A12: GET /me trả 401 khi JWT có %s sai', async (key) => {
+    const registered = await request(app).post('/api/auth/register').send({
+      email: 'a12-jwt@cinema.local',
+      password: 'Password@123',
+      fullName: 'A12 JWT',
+    }).expect(201);
+    const user = { id: registered.body.user.id, role: 'customer', cinema_id: null };
+    const validToken = await signAccessToken(user, config);
+    const mismatchedToken = await signAccessToken(user, { ...config, [key]: 'unexpected-test-value' });
+
+    await request(app).get('/api/auth/me')
+      .set('Authorization', `Bearer ${validToken}`)
+      .expect(200);
+
+    const denied = await request(app).get('/api/auth/me')
+      .set('Authorization', `Bearer ${mismatchedToken}`)
+      .expect(401);
+    expect(denied.body.error.code).toBe('UNAUTHORIZED');
+  });
+
+  it('A12: login đặt cờ Secure cùng các thuộc tính bảo vệ cookie khi bật COOKIE_SECURE', async () => {
+    const credentials = { email: 'a12-cookie@cinema.local', password: 'Password@123' };
+    await request(app).post('/api/auth/register')
+      .send({ ...credentials, fullName: 'A12 Cookie' })
+      .expect(201);
+
+    const secureConfig = { ...config, COOKIE_SECURE: true };
+    const secureApp = createApp({
+      config: secureConfig,
+      routes: [['/api/auth', createAuthRouter({ db, config: secureConfig })]],
+    });
+    const login = await request(secureApp).post('/api/auth/login').send(credentials).expect(200);
+    const [cookie] = login.headers['set-cookie'];
+
+    expect(cookie.split('; ').slice(1)).toEqual(
+      expect.arrayContaining(['Secure', 'HttpOnly', 'SameSite=Strict', 'Path=/api/auth']),
+    );
+    expect(login.body).not.toHaveProperty('refreshToken');
   });
 
   it('POST /api/auth/refresh xoay vòng token, kiểm Origin và thu hồi cả họ khi dùng lại token cũ', async () => {
@@ -575,5 +617,67 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     expect(updated.body.data).toMatchObject({ role: 'staff', cinemaId: cinema.id });
 
     await expectSessionsRevoked(target.userId, target.sessions);
+  });
+
+  it('A12: PATCH quyền từ chối yêu cầu trái phép và giữ nguyên tài khoản đích', async () => {
+    const target = await createUserSessions('a12-target@cinema.local', 'A12 Target');
+    const admin = await createUserSessions('a12-admin@cinema.local', 'A12 Admin');
+    const manager = await createUserSessions('a12-manager@cinema.local', 'A12 Manager');
+    const cinemaId = randomUUID();
+
+    await db('cinemas').insert({
+      id: cinemaId,
+      name: 'Rạp A12',
+      city: 'Hồ Chí Minh',
+      address: 'Địa chỉ test',
+    });
+    await db('users').where({ id: admin.userId }).update({ role: 'admin' });
+    await db('users').where({ id: manager.userId }).update({ role: 'manager', cinema_id: cinemaId });
+
+    const adminLogin = await request(app).post('/api/auth/login').send(admin.credentials).expect(200);
+    const managerLogin = await request(app).post('/api/auth/login').send(manager.credentials).expect(200);
+    const adminBearer = `Bearer ${adminLogin.body.accessToken}`;
+    const endpoint = `/api/admin/users/${target.userId}/access`;
+    const access = { role: 'staff', cinemaId };
+
+    const missingJwt = await request(app).patch(endpoint)
+      .set('Origin', ALLOWED_ORIGIN)
+      .send(access)
+      .expect(401);
+    expect(missingJwt.body.error.code).toBe('UNAUTHORIZED');
+
+    for (const bearer of [target.sessions[0].bearer, `Bearer ${managerLogin.body.accessToken}`]) {
+      const forbidden = await request(app).patch(endpoint)
+        .set('Origin', ALLOWED_ORIGIN)
+        .set('Authorization', bearer)
+        .send(access)
+        .expect(403);
+      expect(forbidden.body.error.code).toBe('FORBIDDEN');
+    }
+
+    const missingOrigin = await request(app).patch(endpoint)
+      .set('Authorization', adminBearer)
+      .send(access)
+      .expect(403);
+    expect(missingOrigin.body.error.code).toBe('FORBIDDEN_ORIGIN');
+
+    const wrongOrigin = await request(app).patch(endpoint)
+      .set('Origin', 'https://unlisted.example')
+      .set('Authorization', adminBearer)
+      .send(access)
+      .expect(403);
+    expect(wrongOrigin.body.error.code).toBe('FORBIDDEN_ORIGIN');
+
+    const missingUser = await request(app).patch(`/api/admin/users/${randomUUID()}/access`)
+      .set('Origin', ALLOWED_ORIGIN)
+      .set('Authorization', adminBearer)
+      .send(access)
+      .expect(404);
+    expect(missingUser.body.error.code).toBe('USER_NOT_FOUND');
+
+    const saved = await db('users').where({ id: target.userId }).first('role', 'cinema_id');
+    const active = await db('refresh_tokens').where({ user_id: target.userId }).whereNull('revoked_at');
+    expect(saved).toEqual({ role: 'customer', cinema_id: null });
+    expect(active).toHaveLength(target.sessions.length);
   });
 });
