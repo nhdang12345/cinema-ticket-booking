@@ -7,7 +7,7 @@
     "services/*"
   ],
   "engines": {
-    "node": ">=22"
+    "node": ">=22.22.2"
   },
   "scripts": {
     "dev:web": "npm run dev -w apps/web",

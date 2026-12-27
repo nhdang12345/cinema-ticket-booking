@@ -5,10 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SkipLink } from '@/components/SkipLink.jsx';
 import { useAuth } from '@/features/auth/AuthContext.jsx';
+import MoviePhaseNav from '@/features/catalog/MoviePhaseNav.jsx';
 import { cn } from '@/lib/utils';
 
 const NAV_ITEMS = [
-  { to: '/movies', label: 'Phim' },
   { to: '/showtimes', label: 'Lịch chiếu' },
   { to: '/tickets/lookup', label: 'Tra cứu vé' },
 ];
@@ -63,7 +63,8 @@ export default function CustomerLayout() {
             Cinema
           </Link>
 
-          <nav aria-label="Menu chính" className="hidden gap-1 md:flex">
+          <nav aria-label="Menu chính" className="hidden items-center gap-1 md:flex">
+            <MoviePhaseNav />
             {links()}
           </nav>
 
@@ -94,6 +95,9 @@ export default function CustomerLayout() {
             )}
           </div>
         </div>
+        <nav aria-label="Phim" className="mx-auto max-w-6xl px-4 pb-3 md:hidden">
+          <MoviePhaseNav />
+        </nav>
       </header>
 
       <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">
