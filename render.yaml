@@ -47,6 +47,9 @@ services:
       # Đặt thủ công trên Render bằng cặp khóa từ npm run keys:service
       - key: SERVICE_AUTH_PRIVATE_KEY
         sync: false
+      # URL công khai của cinema-payment
+      - key: PAYMENT_SERVICE_URL
+        sync: false
       - key: JWT_ISSUER
         value: cinema-api
       - key: JWT_AUDIENCE

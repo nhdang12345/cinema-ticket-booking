@@ -14,7 +14,8 @@ export function buildPaymentWebhookOpenApi() {
           operationId: 'receivePaymentWebhook',
           summary: 'Nhận sự kiện thanh toán có chữ ký',
           description: 'Chữ ký là HMAC-SHA256 trên timestamp, dấu chấm và raw body. '
-            + 'Thời điểm ký được lệch tối đa 5 phút. Gửi lại cùng sự kiện trả 204.',
+            + 'Thời điểm ký được lệch tối đa 5 phút. Gửi lại cùng sự kiện trả 204. '
+            + 'Lỗi 5xx nghĩa là sự kiện chưa được lưu, Payment cần gửi lại.',
           tags: ['Payments'],
           security: [],
           parameters: [

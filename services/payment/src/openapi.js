@@ -1,9 +1,19 @@
 import { z } from 'zod';
-import { checkoutResult, checkoutToken, createPaymentRequest, idempotencyKey, paymentCreated } from './payment-schema.js';
+import {
+  checkoutResult,
+  checkoutToken,
+  createPaymentRequest,
+  idempotencyKey,
+  paymentCreated,
+  paymentId,
+  paymentRefunded,
+  refundPaymentRequest,
+} from './payment-schema.js';
 import { apiKeyHeader } from './service-auth.js';
 
 export const apiBasePath = '/api';
 export const paymentSessionsPath = '/internal/payment-sessions';
+export const paymentRefundsPath = '/internal/payments/{paymentId}/refunds';
 export const checkoutPath = '/checkout';
 export const idempotencyHeader = 'Idempotency-Key';
 
@@ -39,6 +49,29 @@ export function buildPaymentOpenApi() {
             401: errorResponse('API key hoặc token service không hợp lệ'),
             403: errorResponse('Token thiếu scope payments:create'),
             409: errorResponse('Khóa gửi lặp có dữ liệu khác, đơn đã có phiên hoặc đã quá hạn thanh toán'),
+            413: errorResponse('Body vượt kích thước cho phép'),
+            500: errorResponse('Lỗi dịch vụ'),
+          },
+        },
+      },
+      [paymentRefundsPath]: {
+        post: {
+          operationId: 'refundPayment',
+          summary: 'Hoàn toàn bộ tiền giả lập',
+          description: 'Mỗi thanh toán hoàn một lần. Gọi lặp trả cùng kết quả với mọi Idempotency-Key.',
+          security: [{ serviceApiKey: [], serviceToken: [] }],
+          parameters: [
+            { in: 'path', name: 'paymentId', required: true, schema: toJsonSchema(paymentId) },
+            { in: 'header', name: idempotencyHeader, required: true, schema: toJsonSchema(idempotencyKey) },
+          ],
+          requestBody: { required: true, content: json(refundPaymentRequest) },
+          responses: {
+            200: { description: 'Thanh toán đã hoàn', content: json(paymentRefunded) },
+            400: errorResponse('Dữ liệu hoàn tiền hoặc Idempotency-Key không hợp lệ'),
+            401: errorResponse('API key hoặc token service không hợp lệ'),
+            403: errorResponse('Token thiếu scope payments:refund'),
+            404: errorResponse('Không tìm thấy thanh toán khớp với đơn đặt vé'),
+            409: errorResponse('Thanh toán chưa thành công nên không thể hoàn'),
             413: errorResponse('Body vượt kích thước cho phép'),
             500: errorResponse('Lỗi dịch vụ'),
           },
@@ -85,7 +118,7 @@ export function buildPaymentOpenApi() {
         serviceApiKey: { type: 'apiKey', in: 'header', name: apiKeyHeader },
         serviceToken: {
           type: 'http', scheme: 'bearer', bearerFormat: 'JWT',
-          description: 'Token Ed25519 hạn 60 giây, aud cinema-payment, scope payments:create',
+          description: 'Token Ed25519 hạn 60 giây, aud cinema-payment, scope payments:create hoặc payments:refund',
         },
       },
     },

@@ -74,6 +74,11 @@ const envSchema = z
       (value) => value === '' ? undefined : value,
       z.string().min(32).optional(),
     ),
+    PAYMENT_SERVICE_URL: z.url({ protocol: /^https?$/ }).default('http://localhost:4001'),
+    PAYMENT_API_KEY: z.preprocess(
+      (value) => value === '' ? undefined : value,
+      z.string().min(32).optional(),
+    ),
     SERVICE_AUTH_PRIVATE_KEY: z.preprocess(
       (value) => value === '' ? undefined : value,
       z.string().transform((value, ctx) => {
@@ -97,6 +102,9 @@ const envSchema = z
     SEAT_HOLD_MAX_ACTIVE_PER_IP: z.coerce.number().int().positive().default(5),
     SEAT_HOLD_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
     SEAT_HOLD_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+    BOOKING_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),
+    BOOKING_LOOKUP_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(30),
+    BOOKING_CHECK_IN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(600),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV === 'production') {
