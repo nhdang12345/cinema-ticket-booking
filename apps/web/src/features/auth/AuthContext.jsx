@@ -107,6 +107,16 @@ export function AuthProvider({ children }) {
     }
   }, [clearSession]);
 
+  const logoutAll = useCallback(async () => {
+    await authenticatedRequest(`${AUTH_PREFIX}/logout-all`, {
+      method: 'POST',
+    });
+
+    // Chờ refresh đang chạy cập nhật xong để phiên không xuất hiện lại sau khi xóa.
+    await inflightRefreshPromise;
+    clearSession();
+  }, [authenticatedRequest, clearSession]);
+
   useEffect(() => {
     let active = true;
     configureAuth({
@@ -135,8 +145,9 @@ export function AuthProvider({ children }) {
       changePassword,
       refresh,
       logout,
+      logoutAll,
     }),
-    [session, isInitializing, setSession, clearSession, login, register, getProfile, changePassword, refresh, logout],
+    [session, isInitializing, setSession, clearSession, login, register, getProfile, changePassword, refresh, logout, logoutAll],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

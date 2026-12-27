@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/AuthContext.jsx';
@@ -95,4 +96,110 @@ describe('A10: bảo vệ route và làm mới phiên', () => {
     expect(refresh).toHaveBeenCalledTimes(2);
     expect(me).toHaveBeenCalledTimes(2);
   });
+});
+
+describe('A16: đăng xuất mọi thiết bị từ hồ sơ', () => {
+  const buttonName = 'Đăng xuất mọi thiết bị';
+  const waitForPage = { timeout: 6000 };
+
+  it('giữ phiên và không gọi API khi người dùng hủy xác nhận', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(false);
+    const logoutAll = vi.fn();
+    mockAuth(() => response(200, session('customer')), {
+      me: () => response(200, { user: account }),
+      'logout-all': logoutAll,
+    });
+    const current = renderRoute('/profile');
+
+    await user.click(await screen.findByRole('button', { name: buttonName }, waitForPage));
+
+    expect(logoutAll).not.toHaveBeenCalled();
+    expect(current.state.location.pathname).toBe('/profile');
+  }, 12000);
+
+  it('hiển thị lỗi và giữ trang hồ sơ khi API chưa thu hồi được phiên', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const logoutAll = vi.fn(() => response(500, {
+      error: { message: 'Không thể thu hồi phiên' },
+    }));
+    mockAuth(() => response(200, session('customer')), {
+      me: () => response(200, { user: account }),
+      'logout-all': logoutAll,
+    });
+    const current = renderRoute('/profile');
+
+    await user.click(await screen.findByRole('button', { name: buttonName }, waitForPage));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Không thể thu hồi phiên');
+    expect(current.state.location.pathname).toBe('/profile');
+    expect(screen.getByRole('button', { name: buttonName })).toBeEnabled();
+  }, 12000);
+
+  it('refresh khi gặp 401 rồi đăng xuất bằng access token mới', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const refresh = vi.fn()
+      .mockReturnValueOnce(response(200, session('customer')))
+      .mockReturnValueOnce(response(200, session('customer', 'new-token')));
+    const logoutAll = vi.fn()
+      .mockReturnValueOnce(response(401, unauthorized))
+      .mockReturnValueOnce(response(204));
+    mockAuth(refresh, {
+      me: () => response(200, { user: account }),
+      'logout-all': logoutAll,
+    });
+    const current = renderRoute('/profile');
+
+    await user.click(await screen.findByRole('button', { name: buttonName }, waitForPage));
+    await waitFor(() => {
+      expect(current.state.location.pathname).toBe('/login');
+    }, waitForPage);
+
+    expect(refresh).toHaveBeenCalledTimes(2);
+    expect(logoutAll).toHaveBeenCalledTimes(2);
+    expect(logoutAll.mock.calls.map(([options]) => options.headers.Authorization))
+      .toEqual(['Bearer old-token', 'Bearer new-token']);
+    expect(logoutAll).toHaveBeenLastCalledWith(expect.objectContaining({
+      method: 'POST',
+      credentials: 'include',
+    }));
+
+    await act(async () => current.navigate('/profile'));
+    expect(current.state.location.pathname).toBe('/login');
+  }, 12000);
+
+  it('chờ lần refresh đang chạy trước khi xóa phiên sau phản hồi 204', async () => {
+    const user = userEvent.setup();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
+    const pendingRefresh = Promise.withResolvers();
+    const refresh = vi.fn()
+      .mockReturnValueOnce(response(200, session('customer')))
+      .mockReturnValueOnce(pendingRefresh.promise);
+    const me = vi.fn()
+      .mockReturnValueOnce(response(401, unauthorized))
+      .mockReturnValueOnce(response(200, { user: account }));
+    const logoutAll = vi.fn(() => response(204));
+    mockAuth(refresh, { me, 'logout-all': logoutAll });
+    const current = renderRoute('/profile');
+
+    try {
+      const button = await screen.findByRole('button', { name: buttonName }, waitForPage);
+      await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2), waitForPage);
+      await user.click(button);
+
+      expect(logoutAll).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole('button', { name: 'Đang đăng xuất…' })).toBeDisabled();
+      expect(current.state.location.pathname).toBe('/profile');
+    } finally {
+      await act(async () => pendingRefresh.resolve(response(200, session('customer', 'late-token'))));
+    }
+
+    await waitFor(() => {
+      expect(current.state.location.pathname).toBe('/login');
+    }, waitForPage);
+    await act(async () => current.navigate('/profile'));
+    expect(current.state.location.pathname).toBe('/login');
+  }, 12000);
 });
