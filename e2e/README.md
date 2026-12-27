@@ -20,6 +20,8 @@ Cần file `.env` (copy từ `.env.example`) có `DATABASE_URL_TEST` trỏ tới
 | `flow3-customer-booking.spec.js` | Khách hàng đặt vé | TV3 |
 | `flow4-guest-booking.spec.js` | Khách vãng lai đặt vé | TV3 |
 | `flow5-showtime-ops.spec.js` | Vận hành suất chiếu | TV2 + TV3 |
+| `dashboard.spec.js` | Báo cáo doanh thu (E4, E5) | TV4 |
+| `users.spec.js` | Khóa, mở khóa tài khoản | TV4 |
 
 ## Luồng đặt vé (3 và 4)
 

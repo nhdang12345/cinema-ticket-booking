@@ -52,10 +52,16 @@ export function useReportFilters() {
   };
 }
 
-/** name: 'summary' | 'revenueByDay' | 'topMovies' */
-export function useReport(name, { from, to, cinemaId }) {
+/** name: 'summary' | 'revenueByDay' | 'topMovies' | 'byCinema'
+ *  Khóa cache có user.id: đổi tài khoản trên cùng tab thì không thấy số liệu của tài khoản trước. */
+export function useReport(name, { from, to, cinemaId }, { enabled = true } = {}) {
+  const { user } = useAuth();
   const params = { from, to, cinemaId };
-  return useQuery({ queryKey: ['reports', name, params], queryFn: () => reportsApi[name](params) });
+  return useQuery({
+    queryKey: ['reports', user?.id, name, params],
+    queryFn: () => reportsApi[name](params),
+    enabled,
+  });
 }
 
 export function useCinemaOptions({ enabled = true } = {}) {

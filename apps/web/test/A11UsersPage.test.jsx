@@ -111,9 +111,6 @@ describe('A11: quản lý người dùng', () => {
   it('A13: xác nhận khóa, mở khóa và cập nhật trạng thái trong bảng', async () => {
     const user = userEvent.setup();
     let record = { ...account, lockedAt: null };
-    const confirm = vi.spyOn(window, 'confirm')
-      .mockReturnValueOnce(false)
-      .mockReturnValueOnce(true);
     const lock = vi.fn((_url, options) => {
       expect(options.method).toBe('PATCH');
       record = { ...record, lockedAt: '2026-01-01T08:00:00.000Z' };
@@ -137,10 +134,14 @@ describe('A11: quản lý người dùng', () => {
     expect(within(adminRow).queryByRole('button', { name: /khóa tài khoản/i })).not.toBeInTheDocument();
 
     await user.click(lockButton);
-    expect(confirm).toHaveBeenCalledTimes(1);
+    let dialog = await screen.findByRole('alertdialog', { name: 'Khóa tài khoản Nguyễn Bình?' });
+    await user.click(within(dialog).getByRole('button', { name: 'Hủy' }));
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     expect(lock).not.toHaveBeenCalled();
 
     await user.click(lockButton);
+    dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Khóa tài khoản' }));
     const row = screen.getByRole('row', { name: /Nguyễn Bình/ });
     expect(await within(row).findByText('Đã khóa')).toBeInTheDocument();
     expect(lock).toHaveBeenCalledTimes(1);

@@ -31,14 +31,16 @@ export function RevenueChart({ query }) {
               <Area
                 type="monotone"
                 dataKey="revenue"
-                stroke="var(--chart-1)"
+                stroke="var(--primary)"
                 strokeWidth={2}
-                fill="var(--chart-1)"
+                fill="var(--primary)"
                 fillOpacity={0.12}
                 activeDot={{ r: 4 }}
               />
             </AreaChart>
           </ResponsiveContainer>
+        ) : query.isError ? (
+          <p className="text-sm text-muted-foreground">Không tải được.</p>
         ) : (
           <div className="h-full animate-pulse rounded bg-muted" aria-hidden="true" />
         )}

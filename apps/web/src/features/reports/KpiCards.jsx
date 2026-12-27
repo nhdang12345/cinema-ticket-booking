@@ -16,6 +16,8 @@ export function KpiCards({ query }) {
           <dd className="mt-1 text-2xl font-semibold tabular-nums">
             {query.data ? (
               item.value(query.data)
+            ) : query.isError ? (
+              '—'
             ) : (
               <span className="inline-block h-7 w-28 animate-pulse rounded bg-muted" aria-hidden="true" />
             )}
