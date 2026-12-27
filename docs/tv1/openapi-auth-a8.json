@@ -242,6 +242,7 @@
           "role",
           "cinemaId",
           "emailVerifiedAt",
+          "lockedAt",
           "createdAt",
           "updatedAt"
         ],
@@ -285,6 +286,14 @@
               "null"
             ],
             "format": "date-time"
+          },
+          "lockedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "Thời điểm khóa tài khoản. Null nếu tài khoản đang mở."
           },
           "createdAt": {
             "type": "string",

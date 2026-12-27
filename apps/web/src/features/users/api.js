@@ -8,6 +8,14 @@ export function updateUserAccess(userId, { role, cinemaId }) {
   return api.patch(`/admin/users/${userId}/access`, { role, cinemaId });
 }
 
+export function lockUser(userId) {
+  return api.patch(`/admin/users/${userId}/lock`);
+}
+
+export function unlockUser(userId) {
+  return api.patch(`/admin/users/${userId}/unlock`);
+}
+
 export async function listCinemaOptions({ signal }) {
   const pageSize = 100;
   const firstPage = await api.get('/admin/cinemas', {

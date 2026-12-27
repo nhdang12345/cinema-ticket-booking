@@ -104,6 +104,15 @@ export function createAuthRouters({ db, config, loginLimiter, resendLimiter, mai
     controller.lockUser,
   );
 
+  adminRouter.patch(
+    '/users/:userId/unlock',
+    noStore,
+    checkOrigin,
+    authorize('admin'),
+    validate({ params: lockUserParamsSchema }),
+    controller.unlockUser,
+  );
+
   return { authRouter: router, adminRouter };
 }
 

@@ -163,10 +163,20 @@ export function createAuthRepository(db) {
         });
     },
 
+    async markUserUnlocked(userId, trx) {
+      return trx('users')
+        .where({ id: userId })
+        .whereNotNull('locked_at')
+        .update({
+          locked_at: null,
+          updated_at: trx.fn.now(),
+        });
+    },
+
     async listUsers({ page, pageSize }) {
       const rows = await db('users')
         .select(
-          'id', 'email', 'full_name', 'phone', 'role', 'cinema_id', 'email_verified_at', 'created_at', 'updated_at',
+          'id', 'email', 'full_name', 'phone', 'role', 'cinema_id', 'email_verified_at', 'locked_at', 'created_at', 'updated_at',
         )
         .orderBy('created_at', 'desc')
         .orderBy('id', 'asc')

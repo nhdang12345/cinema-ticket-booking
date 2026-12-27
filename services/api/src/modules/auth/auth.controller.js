@@ -137,5 +137,14 @@ export function createAuthController(service, config) {
         return next(err);
       }
     },
+
+    async unlockUser(req, res, next) {
+      try {
+        await service.unlockUser(req.valid.params.userId);
+        return res.status(204).send();
+      } catch (err) {
+        return next(err);
+      }
+    },
   };
 }

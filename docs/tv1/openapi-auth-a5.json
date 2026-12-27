@@ -178,6 +178,43 @@
           }
         }
       }
+    },
+    "/api/admin/users/{userId}/unlock": {
+      "patch": {
+        "operationId": "unlockAdminUser",
+        "summary": "Mở khóa tài khoản ngoài role admin",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Origin"
+          },
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Tài khoản đã mở khóa. Các phiên đã thu hồi vẫn hết hiệu lực."
+          },
+          "400": {
+            "description": "ID tài khoản không hợp lệ."
+          },
+          "401": {
+            "description": "JWT thiếu hoặc không hợp lệ."
+          },
+          "403": {
+            "description": "Origin không được phép, người gọi không phải admin hoặc tài khoản đích là admin."
+          },
+          "404": {
+            "description": "Không tìm thấy tài khoản đích."
+          }
+        }
+      }
     }
   },
   "components": {

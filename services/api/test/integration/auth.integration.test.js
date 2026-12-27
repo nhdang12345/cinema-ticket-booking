@@ -423,6 +423,61 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
     expect((await db('users').where({ id: userId }).first()).locked_at).toEqual(lockedAt);
   });
 
+  it('A13: admin mở khóa tài khoản, cập nhật trạng thái và không khôi phục phiên cũ', async () => {
+    const target = await createUserSessions('a13-target@cinema.local', 'A13 Target');
+    const admin = await createUserSessions('a13-admin@cinema.local', 'A13 Admin');
+
+    await db('users').where({ id: admin.userId }).update({ role: 'admin' });
+    const adminLogin = await request(app)
+      .post('/api/auth/login')
+      .send(admin.credentials)
+      .expect(200);
+    const adminBearer = `Bearer ${adminLogin.body.accessToken}`;
+
+    const patchStatus = (id, action, bearer = adminBearer, origin = ALLOWED_ORIGIN) => request(app)
+      .patch(`/api/admin/users/${id}/${action}`)
+      .set('Origin', origin)
+      .set('Authorization', bearer);
+
+    async function getTargetFromList() {
+      const response = await request(app)
+        .get('/api/admin/users')
+        .set('Authorization', adminBearer)
+        .expect(200);
+      const user = response.body.data.find(({ id }) => id === target.userId);
+      expect(user).toBeDefined();
+      return user;
+    }
+
+    expect((await getTargetFromList()).lockedAt).toBeNull();
+    await patchStatus(target.userId, 'lock').expect(204);
+    expect((await getTargetFromList()).lockedAt).toEqual(expect.any(String));
+
+    await patchStatus(target.userId, 'unlock', target.sessions[0].bearer).expect(403);
+    await patchStatus(target.userId, 'unlock', adminBearer, 'https://other.example.com').expect(403);
+
+    const blocked = await request(app)
+      .post('/api/auth/login')
+      .send(target.credentials)
+      .expect(403);
+    expect(blocked.body.error.code).toBe('ACCOUNT_LOCKED');
+
+    const forbidden = await patchStatus(admin.userId, 'unlock').expect(403);
+    expect(forbidden.body.error.code).toBe('CANNOT_UNLOCK_ADMIN');
+    await patchStatus(randomUUID(), 'unlock').expect(404);
+    await patchStatus('invalid-id', 'unlock').expect(400);
+
+    await patchStatus(target.userId, 'unlock').expect(204);
+    const unlocked = await getTargetFromList();
+    expect(unlocked.lockedAt).toBeNull();
+
+    await patchStatus(target.userId, 'unlock').expect(204);
+    expect((await getTargetFromList()).updatedAt).toBe(unlocked.updatedAt);
+
+    await expectSessionsRevoked(target.userId, target.sessions);
+    await request(app).post('/api/auth/login').send(target.credentials).expect(200);
+  });
+
   it('A5: đăng xuất mọi phiên thu hồi hai nhóm token của cùng tài khoản', async () => {
     const { userId, sessions } = await createUserSessions('logout-all@cinema.local', 'Logout User');
     const response = await request(app).post('/api/auth/logout-all')
