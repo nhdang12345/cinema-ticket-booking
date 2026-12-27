@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { parseServicePrivateKey } from '../service-token.js';
 
 const booleanString = z.preprocess((val) => {
   if (typeof val === 'boolean') return val;
@@ -72,6 +73,21 @@ const envSchema = z
     NOTIFICATION_API_KEY: z.preprocess(
       (value) => value === '' ? undefined : value,
       z.string().min(32).optional(),
+    ),
+    SERVICE_AUTH_PRIVATE_KEY: z.preprocess(
+      (value) => value === '' ? undefined : value,
+      z.string().transform((value, ctx) => {
+        try {
+          return parseServicePrivateKey(value);
+        } catch (error) {
+          ctx.addIssue({ code: 'custom', message: error.message });
+          return z.NEVER;
+        }
+      }).optional(),
+    ),
+    PAYMENT_WEBHOOK_SECRET: z.preprocess(
+      (value) => value === '' ? undefined : value,
+      z.string().min(16).optional(),
     ),
     WEB_BASE_URL: z.url({ protocol: /^https?$/ }).optional(),
     AUTH_RESEND_RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(900_000),

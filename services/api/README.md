@@ -46,6 +46,7 @@ Các path nghiệp vụ trong bảng dưới đây tương đối với base `/a
 
 | Method | Path | Mô tả |
 | --- | --- | --- |
+| POST | /payments/webhook | Nhận sự kiện từ Payment, xác minh HMAC, lưu một lần theo `eventId` |
 | GET | /cinemas, /cinemas/:id | Danh sách/chi tiết rạp active |
 | GET/POST | /admin/cinemas | Danh sách/tạo rạp (admin) |
 | GET/PATCH/DELETE | /admin/cinemas/:id | Chi tiết/sửa/xóa rạp (admin) |

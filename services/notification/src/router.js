@@ -1,22 +1,22 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
 import { Router } from 'express';
 import { emailRequest, idempotencyKey } from './email-schema.js';
-import { apiKeyHeader, buildNotificationOpenApi, emailPath, idempotencyHeader } from './openapi.js';
+import { buildNotificationOpenApi, emailPath, idempotencyHeader } from './openapi.js';
+import { createServiceAuth } from './service-auth.js';
 
-const digest = (key) => createHash('sha256').update(key).digest();
+const templateScopes = { verify_email: 'email:verification', ticket: 'email:ticket' };
 
-export function createNotificationRouter({ apiKey, queue }) {
+export function createNotificationRouter({ apiKey, publicKey, queue }) {
   const router = Router();
-  const keyDigest = digest(apiKey);
+  const authenticate = createServiceAuth({ apiKey, publicKey, audience: 'cinema-notification' });
   const openapi = buildNotificationOpenApi();
 
   router.get('/openapi.json', (req, res) => res.json(openapi));
   router.post(emailPath, async (req, res) => {
     res.set('Cache-Control', 'no-store');
-    const suppliedKey = req.get(apiKeyHeader);
-    if (!suppliedKey || !timingSafeEqual(keyDigest, digest(suppliedKey))) {
+    const scopes = await authenticate(req);
+    if (!scopes) {
       return res.status(401).json({ error: {
-        code: 'UNAUTHORIZED', message: 'API key không hợp lệ',
+        code: 'UNAUTHORIZED', message: 'Thông tin xác thực service không hợp lệ',
       } });
     }
 
@@ -25,6 +25,12 @@ export function createNotificationRouter({ apiKey, queue }) {
     if (!key.success || !payload.success) {
       return res.status(400).json({ error: {
         code: 'VALIDATION_ERROR', message: 'Dữ liệu email hoặc Idempotency-Key không hợp lệ',
+      } });
+    }
+
+    if (!scopes.has(templateScopes[payload.data.template])) {
+      return res.status(403).json({ error: {
+        code: 'FORBIDDEN', message: 'Token không có quyền gửi mẫu email này',
       } });
     }
 

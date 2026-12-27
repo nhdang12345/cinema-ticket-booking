@@ -44,6 +44,9 @@ services:
         value: "false"
       - key: JWT_ACCESS_SECRET
         generateValue: true
+      # Đặt thủ công trên Render bằng cặp khóa từ npm run keys:service
+      - key: SERVICE_AUTH_PRIVATE_KEY
+        sync: false
       - key: JWT_ISSUER
         value: cinema-api
       - key: JWT_AUDIENCE
@@ -73,6 +76,9 @@ services:
         fromDatabase:
           name: cinema-db
           property: connectionString
+      # Đặt thủ công trên Render bằng cặp khóa từ npm run keys:service
+      - key: SERVICE_AUTH_PUBLIC_KEY
+        sync: false
       - key: CORE_WEBHOOK_URL
         value: https://cinema-api-ezfy.onrender.com/api/payments/webhook
       - key: PAYMENT_RETURN_URL
@@ -93,6 +99,9 @@ services:
         fromDatabase:
           name: cinema-db
           property: connectionString
+      # Đặt thủ công trên Render bằng cặp khóa từ npm run keys:service
+      - key: SERVICE_AUTH_PUBLIC_KEY
+        sync: false
       # TODO: chưa có SMTP thật. Service khởi động được nhưng gửi mail sẽ lỗi.
       - key: SMTP_HOST
         value: smtp.invalid

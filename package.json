@@ -21,6 +21,7 @@
     "bundle:check": "node scripts/check-bundle-size.js",
     "migrate": "npm run migrate -w services/api",
     "seed": "npm run seed -w services/api",
+    "keys:service": "node scripts/generate-service-keys.js",
     "test:e2e": "playwright test",
     "perf:load": "node scripts/load-test.js",
     "openapi:lint": "npm run openapi:generate -w services/api && redocly lint --extends minimal services/api/openapi.generated.json"

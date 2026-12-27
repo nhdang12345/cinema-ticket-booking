@@ -27,6 +27,7 @@ Thành viên bắt đầu từ các tài liệu sau trước khi triển khai ho
 
 ```bash
 cp .env.example .env      # sửa mật khẩu/khóa nếu cần
+npm run keys:service      # chép hai dòng kết quả vào .env
 docker compose up --build
 ```
 

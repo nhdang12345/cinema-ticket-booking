@@ -23,7 +23,7 @@ Khi chạy `npm run dev -w services/notification` ngoài Docker, giữ `db` và 
 | GET `/api/openapi.json` | OpenAPI 3.1 sinh từ schema Zod. |
 | GET `/health`, GET `/health/ready` | Liveness và kiểm tra kết nối PostgreSQL. |
 
-Core gửi `X-Service-Api-Key` với giá trị `NOTIFICATION_API_KEY`, cùng `Idempotency-Key` gồm 1–128 ký tự ASCII từ nhóm chữ, số, dấu chấm, gạch dưới, dấu hai chấm hoặc dấu gạch ngang. Dùng một khóa ổn định cho mỗi email nghiệp vụ. Gửi lại cùng khóa và payload trả cùng ID và trạng thái hiện tại. Cùng khóa khác payload trả `409 IDEMPOTENCY_CONFLICT`. Ed25519 được bổ sung ở D4.
+Core gửi `X-Service-Api-Key` với giá trị `NOTIFICATION_API_KEY`, token service trong `Authorization: Bearer`, cùng `Idempotency-Key` gồm 1–128 ký tự ASCII từ nhóm chữ, số, dấu chấm, gạch dưới, dấu hai chấm hoặc dấu gạch ngang. Dùng một khóa ổn định cho mỗi email nghiệp vụ. Gửi lại cùng khóa và payload trả cùng ID và trạng thái hiện tại. Cùng khóa khác payload trả `409 IDEMPOTENCY_CONFLICT`. Mẫu `verify_email` cần scope `email:verification` và mẫu `ticket` cần `email:ticket`. [Cách tạo khóa và kiểm tra token](../payment/README.md#token-giữa-các-service)
 
 ### Email xác thực
 
