@@ -72,9 +72,9 @@ export const adminComboQuery = publicComboQuery.extend({ isActive: activeFilter 
 export const genreDto = z.strictObject({ id: z.uuid(), name: z.string() });
 export const movieListDto = z.strictObject({
   id: z.uuid(), title: z.string(), posterUrl: z.string(), durationMinutes: z.number().int(),
-  releaseDate, genres: z.array(genreDto),
+  releaseDate, genres: z.array(genreDto), synopsis: z.string(),
 });
-export const movieDto = movieListDto.extend({ synopsis: z.string(), trailerUrl: z.string().nullable() });
+export const movieDto = movieListDto.extend({ trailerUrl: z.string().nullable() });
 export const adminMovieDto = movieDto.extend({ isActive: z.boolean() });
 export const priceRuleDto = z.strictObject({
   id: z.uuid(), cinemaId: z.uuid(), format, seatType, amount: integer, isActive: z.boolean(),

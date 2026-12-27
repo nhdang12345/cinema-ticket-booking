@@ -166,7 +166,6 @@ export default function ShowtimePicker({ movie }) {
               <h2>
                 <button type="button" ref={(element) => { controls.current[key] = element; }}
                   disabled={index > lastAvailable} aria-expanded={active === key} aria-controls={`showtime-choices-${key}`}
-                  aria-label={[label, values[index]].filter(Boolean).join(', ')}
                   onClick={() => { setOpen(key); setFocusTarget(null); }}
                   className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:hover:bg-muted disabled:text-muted-foreground">
                   <span aria-hidden="true" className={cn(
@@ -175,7 +174,12 @@ export default function ShowtimePicker({ movie }) {
                   )}>{values[index] && active !== key ? <Check className="size-4" /> : index + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block font-semibold">{label}</span>
-                    {values[index] && <span className="block break-words text-sm font-normal text-muted-foreground">{values[index]}</span>}
+                    {values[index] && (
+                      <>
+                        {' '}
+                        <span className="block break-words text-sm font-normal text-muted-foreground">{values[index]}</span>
+                      </>
+                    )}
                   </span>
                   <ChevronDown aria-hidden="true" className={cn('size-4 shrink-0 motion-safe:transition-transform', active === key && 'rotate-180')} />
                 </button>

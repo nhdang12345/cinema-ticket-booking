@@ -126,6 +126,9 @@ describe('B4 public reads and admin lists with PostgreSQL', () => {
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].id).toBe(ids[key]);
     expect(dto.safeParse(res.body.data[0]).success).toBe(true);
+    if (key === 'movie') {
+      expect(res.body.data[0].synopsis).toBe(movieInput.synopsis);
+    }
     expect(res.body.pagination).toEqual({ page: 1, pageSize: 1, total: path === '/genres' ? 2 : 1,
       totalPages: path === '/genres' ? 2 : 1 });
     expect((await request(app(null)).get(`${path}?page=99`)).body.data).toEqual([]);

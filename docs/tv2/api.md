@@ -42,8 +42,8 @@ Tất cả dùng GET. Phim, rạp và combo public dùng dữ liệu active. Su�
 | --- | --- |
 | `/cinemas`, `/cinemas/:id` | `id, name, city, address` |
 | `/genres` | `id, name` |
-| `/movies` | `id, title, posterUrl, durationMinutes, releaseDate, genres` |
-| `/movies/:id` | Phim danh sách + `synopsis, trailerUrl` |
+| `/movies` | `id, title, posterUrl, durationMinutes, releaseDate, genres, synopsis` |
+| `/movies/:id` | Phim danh sách + `trailerUrl` |
 | `/showtimes` | `id, movieId, roomId, cinemaId, format, startsAt, endsAt, status, movie, cinema, room` |
 | `/showtimes/:id` | Suất danh sách + `seatPrices` |
 | `/showtimes/:id/seat-map` | `roomId, seats` |

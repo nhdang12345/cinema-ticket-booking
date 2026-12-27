@@ -49,7 +49,7 @@ B2 đã cung cấp `seed:reset` để nạp lại dữ liệu trước khi chạ
 
 ### Seed dữ liệu thử luồng đặt vé
 
-Khi PostgreSQL local đã chạy và API đã migrate, chạy ở gốc repo:
+Sau khi API đã migrate trên PostgreSQL local, chạy lệnh ở gốc repo **trước khi đặt vé thử**. Nếu một đơn đặt vé đã tham chiếu suất hoặc tài nguyên của bộ mẫu B2, PostgreSQL sẽ từ chối thay chúng và toàn bộ lần seed sẽ được hoàn tác.
 
 ```powershell
 npm.cmd run seed:booking -w services/api
