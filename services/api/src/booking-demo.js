@@ -158,6 +158,19 @@ async function seedShowtimes(trx, catalog, firstDay) {
   return inserted.length;
 }
 
+/** Xóa dòng không còn nơi nào dùng, dòng còn được dùng thì ẩn khỏi trang khách hàng. */
+async function removeOrHide(trx, table, ids, references, removeChildren) {
+  const unused = trx(table).whereIn('id', ids).select('id').forUpdate();
+  for (const [child, column] of references) {
+    unused.whereNotExists(trx(child).select(1).where(`${child}.${column}`, trx.ref(`${table}.id`)));
+  }
+  const removable = (await unused).map(({ id }) => id);
+  if (removeChildren) await removeChildren(removable);
+  const removed = await trx(table).whereIn('id', removable).del();
+  const hidden = await trx(table).whereIn('id', ids).where({ is_active: true }).update({ is_active: false });
+  return { removed, hidden };
+}
+
 async function removeLegacyCatalog(trx, reference) {
   // B2 dùng ID cố định; giới hạn thay thế chính xác các dòng thuộc bộ seed đó.
   const catalog = buildDemoCatalog(reference);
@@ -166,20 +179,30 @@ async function removeLegacyCatalog(trx, reference) {
     await trx('users').where({ cinema_id: legacyId }).whereIn('id', userIds)
       .update({ cinema_id: replacementId, updated_at: reference });
   }
-  await trx('showtime_prices').whereIn('showtime_id', ids('showtimes')).del();
-  const showtimes = await trx('showtimes').whereIn('id', ids('showtimes')).del();
-  await trx('room_formats').whereIn('room_id', ids('rooms')).del();
-  await trx('seats').whereIn('id', ids('seats')).del();
-  await trx('rooms').whereIn('id', ids('rooms')).del();
-  await trx('price_rules').whereIn('id', ids('price_rules')).del();
-  const cinemas = await trx('cinemas').whereIn('id', ids('cinemas')).del();
-  await trx('movie_genres').whereIn('movie_id', ids('movies')).del();
-  const movies = await trx('movies').whereIn('id', ids('movies')).del();
+
+  // Suất đã có người giữ ghế hoặc đặt vé thì giữ lại, đơn cũ vẫn xem được.
+  const showtimeIds = await trx('showtimes').whereIn('id', ids('showtimes'))
+    .whereNotExists(trx('seat_holds').select(1).where('seat_holds.showtime_id', trx.ref('showtimes.id'))).pluck('id');
+  await trx('showtime_prices').whereIn('showtime_id', showtimeIds).del();
+  const showtimes = await trx('showtimes').whereIn('id', showtimeIds).del();
+
+  const rooms = await removeOrHide(trx, 'rooms', ids('rooms'), [['showtimes', 'room_id']], async (roomIds) => {
+    await trx('room_formats').whereIn('room_id', roomIds).del();
+    await trx('seats').whereIn('room_id', roomIds).del();
+  });
+  const cinemas = await removeOrHide(trx, 'cinemas', ids('cinemas'), [['rooms', 'cinema_id'], ['users', 'cinema_id']],
+    (cinemaIds) => trx('price_rules').whereIn('cinema_id', cinemaIds).del());
+  const movies = await removeOrHide(trx, 'movies', ids('movies'), [['showtimes', 'movie_id']],
+    (movieIds) => trx('movie_genres').whereIn('movie_id', movieIds).del());
   await trx('genres').whereIn('id', ids('genres')).whereNotExists(
     trx('movie_genres').select('genre_id').whereColumn('genre_id', 'genres.id'),
   ).del();
-  const combos = await trx('combos').whereIn('id', ids('combos')).del();
-  return { movies, cinemas, showtimes, combos };
+  const combos = await removeOrHide(trx, 'combos', ids('combos'), [['booking_combos', 'combo_id']]);
+
+  return {
+    legacyRemoved: { movies: movies.removed, cinemas: cinemas.removed, showtimes, combos: combos.removed },
+    legacyHidden: { movies: movies.hidden, cinemas: cinemas.hidden, rooms: rooms.hidden, combos: combos.hidden },
+  };
 }
 
 export async function seedBookingDemo(db, now) {
@@ -207,11 +230,11 @@ export async function seedBookingDemo(db, now) {
     await insertRows(trx, 'seats', catalog.seats);
     await insertRows(trx, 'price_rules', catalog.priceRules, ['cinema_id', 'format', 'seat_type']);
 
-    const legacyRemoved = await removeLegacyCatalog(trx, reference);
+    const legacy = await removeLegacyCatalog(trx, reference);
     return {
       provinces: provinces.length, movies: catalog.movies.length, cinemas: catalog.cinemas.length,
       rooms: catalog.rooms.length, seats: catalog.seats.length, combos: catalog.combos.length,
-      legacyRemoved,
+      ...legacy,
       showtimesInserted: await seedShowtimes(trx, catalog, firstDay),
       from: new Date(firstDay * dayMs).toISOString().slice(0, 10),
       through: new Date((firstDay + 6) * dayMs).toISOString().slice(0, 10),

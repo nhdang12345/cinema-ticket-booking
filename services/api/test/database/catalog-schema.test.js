@@ -408,6 +408,7 @@ describe('booking demo on PostgreSQL', () => {
       expect(result).toEqual({
         movies: 10, provinces: 34, cinemas: 68, rooms: 136, seats: 7344, combos: 3,
         legacyRemoved: { movies: 30, cinemas: 3, showtimes: 500, combos: 6 },
+        legacyHidden: { movies: 0, cinemas: 0, rooms: 0, combos: 0 },
         showtimesInserted: 2856, from: '2030-01-11', through: '2030-01-17',
       });
       expect(await trx('movies').where({ id: oldMovie.id }).first()).toBeUndefined();
@@ -451,6 +452,67 @@ describe('booking demo on PostgreSQL', () => {
       expect((await showtimes.getShowtime(show.id)).seatPrices).toEqual(resultDetails.seatPrices);
     }
     finally {
+      await trx.rollback();
+    }
+  }, 30000);
+
+  it('hides B2 rows that bookings or manual showtimes still use instead of failing', async () => {
+    const reference = new Date('2030-01-10T05:30:00Z');
+    const trx = await db.transaction();
+    try {
+      await resetCatalog(trx, reference);
+      await seedDemoUsers(trx);
+      const booked = await trx('showtimes').orderBy('id').first();
+      const { cinema_id: cinemaId } = await trx('rooms').where({ id: booked.room_id }).first();
+      const seat = await trx('seats').where({ room_id: booked.room_id }).orderBy('id').first();
+      const combo = await trx('combos').orderBy('id').first();
+      const manualId = randomUUID();
+      await trx('showtimes').insert({
+        id: manualId, movie_id: booked.movie_id, room_id: booked.room_id, format: booked.format,
+        starts_at: '2030-02-01T04:00:00Z', ends_at: '2030-02-01T06:00:00Z', status: 'on_sale',
+      });
+      const holdId = randomUUID();
+      const bookingId = randomUUID();
+      await trx('seat_holds').insert({
+        id: holdId, showtime_id: booked.id, token_hash: randomUUID(), ip_hash: 'x', idempotency_key: randomUUID(),
+        status: 'converted', initial_expires_at: reference,
+      });
+      await trx('bookings').insert({
+        id: bookingId, booking_code: 'DEMO0001', hold_id: holdId, showtime_id: booked.id, idempotency_key: randomUUID(),
+        request_hash: 'x', contact_name: 'Khách', contact_email: 'khach@example.com', status: 'confirmed',
+        seat_total: 1000, combo_total: 1000, total_amount: 2000,
+        payment_expires_at: reference, paid_at: reference, confirmed_at: reference,
+      });
+      await trx('booking_seats').insert({
+        booking_id: bookingId, seat_id: seat.id, label: seat.label, seat_type: seat.seat_type, unit_price: 1000,
+      });
+      await trx('booking_combos').insert({
+        booking_id: bookingId, combo_id: combo.id, name: combo.name, unit_price: 1000, quantity: 1,
+      });
+
+      const result = await seedBookingDemo(trx, reference);
+      expect(result.legacyRemoved).toEqual({ movies: 29, cinemas: 2, showtimes: 499, combos: 5 });
+      expect(result.legacyHidden).toEqual({ movies: 1, cinemas: 1, rooms: 1, combos: 1 });
+      expect(result.showtimesInserted).toBe(2856);
+
+      expect(await trx('bookings').where({ id: bookingId }).first('status')).toEqual({ status: 'confirmed' });
+      expect(await trx('showtimes').whereIn('id', [booked.id, manualId])).toHaveLength(2);
+      for (const [table, id] of [
+        ['movies', booked.movie_id], ['rooms', booked.room_id], ['cinemas', cinemaId], ['combos', combo.id],
+      ]) {
+        expect(await trx(table).where({ id }).first('is_active')).toEqual({ is_active: false });
+      }
+      const publicShowtimes = createShowtimeService(trx, { now: () => reference });
+      const { pagination } = await publicShowtimes.listPublicShowtimes({
+        cinemaId, sort: 'startsAt:asc', page: 1, pageSize: 20,
+      });
+      expect(pagination.total).toBe(0);
+      // Chạy lại để bổ sung ngày mới không ẩn hay xóa thêm gì.
+      const again = await seedBookingDemo(trx, reference);
+      expect(again).toMatchObject({
+        showtimesInserted: 0, legacyRemoved: { movies: 0, cinemas: 0 }, legacyHidden: { movies: 0, cinemas: 0, rooms: 0, combos: 0 },
+      });
+    } finally {
       await trx.rollback();
     }
   }, 30000);
