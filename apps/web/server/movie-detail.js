@@ -1,8 +1,12 @@
 const detailPath = /^\/movies\/([^/]+)\/?$/i;
+const requestBase = 'http://localhost';
 
 export function createMovieDetailHandler({ loadRenderer, loadTemplate, apiOrigin }) {
   return async (req, res, next) => {
-    const requestUrl = new URL(req.url, 'http://localhost');
+    if (!URL.canParse(req.url, requestBase)) {
+      return next();
+    }
+    const requestUrl = new URL(req.url, requestBase);
     const match = detailPath.exec(requestUrl.pathname);
     if (!match || !['GET', 'HEAD'].includes(req.method)) {
       return next();
