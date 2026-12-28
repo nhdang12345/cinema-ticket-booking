@@ -22,8 +22,11 @@ export default function ForgotPasswordPage() {
   async function onSubmit({ email }) {
     setFeedback(null);
     try {
-      const { message } = await authRequest(`${AUTH_PREFIX}/forgot-password`, { body: { email } });
-      setFeedback({ message, error: false });
+      await authRequest(`${AUTH_PREFIX}/forgot-password`, { body: { email } });
+      setFeedback({
+        message: 'Nếu email này đã đăng ký và xác thực, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra hộp thư đến và thư rác.',
+        error: false,
+      });
     } catch (err) {
       setFeedback({ message: err.message || 'Không gửi được yêu cầu đặt lại mật khẩu', error: true });
     }

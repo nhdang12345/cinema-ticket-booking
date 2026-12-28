@@ -39,7 +39,9 @@ describe('quên và đặt lại mật khẩu', () => {
 
     await user.type(screen.getByLabelText(/^Email/), 'person@example.test');
     await user.click(screen.getByRole('button', { name: 'Gửi liên kết đặt lại' }));
-    expect(await screen.findByRole('status')).toHaveTextContent(message);
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Nếu email này đã đăng ký và xác thực, bạn sẽ nhận được liên kết đặt lại mật khẩu. Hãy kiểm tra hộp thư đến và thư rác.',
+    );
     expect(JSON.parse(forgot.mock.lastCall[0].body)).toEqual({ email: 'person@example.test' });
   });
 

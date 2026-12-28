@@ -71,7 +71,7 @@ describe('VerifyEmailPage', () => {
     await user.type(screen.getByLabelText(/Email đã đăng ký/), 'guest@cinema.local');
     await user.click(screen.getByRole('button', { name: 'Gửi lại email xác thực' }));
 
-    expect(await screen.findByText(/hệ thống đã gửi lại liên kết xác thực/)).toBeInTheDocument();
+    expect(await screen.findByText(/Đã nhận yêu cầu gửi lại/)).toBeInTheDocument();
     expect(bodyOf(fetch, '/auth/resend-verification')).toEqual({ email: 'guest@cinema.local' });
   });
 
@@ -101,8 +101,9 @@ describe('VerifyEmailPage', () => {
 describe('RegisterPage sau khi đăng ký', () => {
   async function submitRegister(emailSent) {
     const user = userEvent.setup();
-    mockApi({
+    const fetch = mockApi({
       '/auth/register': () => json(201, { user: { email: 'new@cinema.local' }, emailSent }),
+      '/auth/resend-verification': () => json(200, {}),
     });
     render(
       <MemoryRouter>
@@ -116,18 +117,20 @@ describe('RegisterPage sau khi đăng ký', () => {
     await user.type(screen.getByLabelText(/^Mật khẩu/), 'Password123');
     await user.type(screen.getByLabelText(/Xác nhận mật khẩu/), 'Password123');
     await user.click(screen.getByRole('button', { name: 'Đăng ký' }));
+    return { user, fetch };
   }
 
-  it('báo kiểm tra email khi đã gửi được email xác thực', async () => {
-    await submitRegister(true);
-    expect(await screen.findByRole('heading', { name: 'Kiểm tra email của bạn' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('new@cinema.local');
-    expect(screen.queryByRole('button', { name: 'Gửi lại email xác thực' })).not.toBeInTheDocument();
-  });
+  it.each([true, false])('cho gửi lại đúng email sau đăng ký (emailSent=%s)', async (emailSent) => {
+    const { user, fetch } = await submitRegister(emailSent);
 
-  it('cho gửi lại khi chưa gửi được email, điền sẵn email vừa đăng ký', async () => {
-    await submitRegister(false);
-    expect(await screen.findByRole('heading', { name: 'Chưa gửi được email xác thực' })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Email đã đăng ký/)).toHaveValue('new@cinema.local');
+    expect(await screen.findByRole('heading', {
+      name: emailSent ? 'Kiểm tra email của bạn' : 'Chưa gửi được email xác thực',
+    })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('new@cinema.local');
+    expect(screen.queryByRole('textbox', { name: /email/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Gửi lại email xác thực' }));
+    expect(await screen.findByText(/Đã nhận yêu cầu gửi lại/)).toBeInTheDocument();
+    expect(bodyOf(fetch, '/auth/resend-verification')).toEqual({ email: 'new@cinema.local' });
   });
 });
