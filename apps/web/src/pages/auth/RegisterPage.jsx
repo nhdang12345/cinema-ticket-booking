@@ -170,11 +170,9 @@ function RegisteredNotice({ email, emailSent }) {
         </CardHeader>
 
         <CardContent className="space-y-3">
-          {!failed && (
-            <p className="text-sm text-muted-foreground">
-              Chưa thấy email? Hãy đợi 1 phút rồi gửi lại.
-            </p>
-          )}
+          <p className="text-sm text-muted-foreground">
+            {failed ? 'Hãy đợi 1 phút rồi bấm gửi lại.' : 'Chưa thấy email? Hãy đợi 1 phút rồi gửi lại.'}
+          </p>
           <ResendVerificationForm defaultEmail={email} showEmailField={false} />
         </CardContent>
 
