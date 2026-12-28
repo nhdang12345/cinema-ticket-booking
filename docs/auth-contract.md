@@ -63,6 +63,14 @@ Import từ `services/api/src/middlewares/auth.js`:
   }
   ```
 
+### Giới hạn thu hồi access token sau khi khóa tài khoản hoặc đổi quyền
+
+Khi admin khóa tài khoản hoặc thay đổi vai trò hay cụm rạp của người dùng, API thu hồi các refresh token của tài khoản đó. Lần gọi tiếp theo tới `POST /api/auth/refresh` bằng refresh token đã bị thu hồi sẽ trả `401`, nên phiên cũ không thể lấy access token mới.
+
+Access token đã cấp có `role`, `cinemaId` và thời điểm hết hạn `exp` được ghi lúc ký. `createAuthenticate()` kiểm tra JWT và lấy thông tin từ token để gán `req.auth`. Với các route chỉ dựa vào JWT và `req.auth`, access token cũ vẫn có thể được chấp nhận với quyền hoặc phạm vi rạp cũ trong phần thời gian còn lại trước `exp`. Các route có bước kiểm tra trạng thái tài khoản trong database có thể từ chối sớm hơn. Ví dụ, `GET /api/auth/me` trả `401` nếu tài khoản đã bị khóa.
+
+Thời hạn mặc định của access token là **900 giây (15 phút) kể từ lúc cấp**, theo `JWT_ACCESS_TTL_SECONDS`. Ví dụ, nếu JWT được cấp lúc **10:00** và admin đổi quyền lúc **10:10**, JWT đó có thể còn được chấp nhận đến **10:15** trên route chỉ kiểm tra JWT. Phiên cũ lúc này chỉ còn tối đa **5 phút** sử dụng access token đã cấp.
+
 ## 4. Cookie và Proxy khi deploy
 
 - Trong `services/api/src/app.js`, `app.set('trust proxy', config.TRUST_PROXY)` được bật (mặc định `1` cho Render/Vercel) để `express-rate-limit` và `pino-http` lấy đúng IP thật qua `X-Forwarded-For`.
