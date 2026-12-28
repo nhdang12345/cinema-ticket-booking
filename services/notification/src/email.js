@@ -33,6 +33,7 @@ export async function renderEmail({ template, data }, notificationId, { inlineIm
       text: `Xin chào ${fullName},\n\nĐặt lại mật khẩu tại ${resetUrl}\n\n${note}\n`,
       html: `<p>Xin chào ${escapeHtml(fullName)},</p>`
         + `<p><a href="${escapeHtml(resetUrl)}">Đặt lại mật khẩu</a></p>`
+        + `<p>Nếu không bấm được, hãy sao chép địa chỉ này vào trình duyệt:<br>${escapeHtml(resetUrl)}</p>`
         + `<p>${note}</p>`,
     };
   }
