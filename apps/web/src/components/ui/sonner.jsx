@@ -5,7 +5,8 @@ import { CircleCheckIcon, InfoIcon, TriangleAlertIcon, OctagonXIcon, Loader2Icon
 const Toaster = ({
   ...props
 }) => {
-  const { theme = "system" } = useTheme()
+  // Ứng dụng chỉ có giao diện sáng nên toast không theo chế độ tối của máy.
+  const { theme = "light" } = useTheme()
 
   return (
     <Sonner
@@ -33,7 +34,10 @@ const Toaster = ({
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius)"
+          "--border-radius": "var(--radius)",
+          // Chữ mặc định của sonner chỉ đạt tương phản khoảng 4.3:1, chuẩn WCAG AA là 4.5:1.
+          "--success-text": "hsl(140 100% 22%)",
+          "--error-text": "hsl(360 100% 38%)"
         }
       }
       toastOptions={{
