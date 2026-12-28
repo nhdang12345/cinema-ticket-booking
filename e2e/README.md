@@ -16,10 +16,10 @@ Cần file `.env` (copy từ `.env.example`) có `DATABASE_URL_TEST` trỏ tới
 | File | Luồng | Người viết |
 | --- | --- | --- |
 | `flow1-setup.spec.js` | Thiết lập hệ thống | TV2 |
-| `flow2-register.spec.js` | Đăng ký tài khoản | TV1 |
+| `email-verification.spec.js` | Đăng ký tài khoản | TV1 |
 | `flow3-customer-booking.spec.js` | Khách hàng đặt vé | TV3 |
 | `flow4-guest-booking.spec.js` | Khách vãng lai đặt vé | TV3 |
-| `flow5-showtime-ops.spec.js` | Vận hành suất chiếu | TV2 + TV3 |
+| `flow5-showtime-ops.spec.js` | Vận hành suất chiếu | TV4 |
 | `dashboard.spec.js` | Báo cáo doanh thu (E4, E5) | TV4 |
 | `users.spec.js` | Khóa, mở khóa tài khoản | TV4 |
 
@@ -32,6 +32,12 @@ dùng xong thì nhả ghế và trả lại giờ chiếu. Muốn dùng fixture 
 - Token QR không có trong API nên được tính lại từ ID vé; `JWT_ACCESS_SECRET` phải trùng với service api.
 - Mỗi lần chạy đủ hai project gửi khoảng 20 yêu cầu giữ ghế/đặt vé, giới hạn mặc định là 30 yêu cầu/15 phút mỗi IP.
   Chạy lại liên tục sẽ gặp lỗi 429: đợi hết 15 phút hoặc chỉ chạy test cần xem (`-g`).
+
+## Vận hành suất chiếu (5)
+
+`flow5-showtime-ops.spec.js` chỉ chạy trên desktop. Quản lý tạo suất vào một ngày ngẫu nhiên xa hơn lịch mẫu, mở bán,
+khách vãng lai mua hai vé, nhân viên soát vé, rồi suất chuyển sang `started` và `completed`.
+Test dùng `moveShowtime()` để dời giờ chiếu và đợi job của API (chạy mỗi 30 giây), nên mất khoảng một phút.
 
 ## Mẫu
 
