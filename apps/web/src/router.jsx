@@ -24,6 +24,8 @@ export const routes = [
 
       { path: 'login', lazy: page(() => import('./pages/auth/LoginPage.jsx')) },
       { path: 'register', lazy: page(() => import('./pages/auth/RegisterPage.jsx')) },
+      { path: 'forgot-password', lazy: page(() => import('./pages/auth/ForgotPasswordPage.jsx')) },
+      { path: 'reset-password', lazy: page(() => import('./pages/auth/ResetPasswordPage.jsx')) },
       { path: 'verify-email', lazy: page(() => import('./pages/auth/VerifyEmailPage.jsx')) },
       {
         element: <RequireAuth />,

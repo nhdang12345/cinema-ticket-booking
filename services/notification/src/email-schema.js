@@ -13,6 +13,14 @@ export const emailRequest = z.discriminatedUnion('template', [
     }),
   }),
   z.strictObject({
+    template: z.literal('password_reset'),
+    recipient,
+    data: z.strictObject({
+      fullName: label,
+      resetUrl: z.url({ protocol: /^https?$/ }).max(2048),
+    }),
+  }),
+  z.strictObject({
     template: z.literal('ticket'),
     recipient,
     data: z.strictObject({

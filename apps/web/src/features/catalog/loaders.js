@@ -1,12 +1,12 @@
 import { queryClient } from '@/lib/query-client.js';
-import { readCatalogParams } from './params.js';
+import { hasShowtimeSearch, readCatalogParams } from './params.js';
 import { catalogQueryOptions } from './queries.js';
 import { movieCollectionOptions } from './browse.js';
 
 export function createCatalogLoader(kind, { client = queryClient, query: fixedQuery } = {}) {
   return ({ request }) => {
     const query = fixedQuery ?? readCatalogParams(new URL(request.url).searchParams, kind).query;
-    if (query) {
+    if (query && (kind !== 'showtimes' || hasShowtimeSearch(query))) {
       // Start loading before the page mounts; useQuery shares the same request and cache.
       // prefetchQuery handles failures so the page can display its retry control.
       void client.prefetchQuery(catalogQueryOptions(kind, query));

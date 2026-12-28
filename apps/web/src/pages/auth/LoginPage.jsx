@@ -94,6 +94,9 @@ export default function LoginPage() {
             <Button type="submit" className="w-full" disabled={isSubmitting}>
               {isSubmitting ? 'Đang đăng nhập...' : 'Đăng nhập'}
             </Button>
+            <Link to="/forgot-password" className="text-sm font-medium text-primary hover:underline">
+              Quên mật khẩu?
+            </Link>
             <Link to="/verify-email" className="text-sm font-medium text-primary hover:underline">
               Gửi lại email xác thực
             </Link>

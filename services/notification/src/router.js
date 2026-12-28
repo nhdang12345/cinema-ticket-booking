@@ -3,7 +3,11 @@ import { emailRequest, idempotencyKey } from './email-schema.js';
 import { buildNotificationOpenApi, emailPath, idempotencyHeader } from './openapi.js';
 import { createServiceAuth } from './service-auth.js';
 
-const templateScopes = { verify_email: 'email:verification', ticket: 'email:ticket' };
+const templateScopes = {
+  verify_email: 'email:verification',
+  password_reset: 'email:password-reset',
+  ticket: 'email:ticket',
+};
 
 export function createNotificationRouter({ apiKey, publicKey, queue }) {
   const router = Router();

@@ -23,7 +23,7 @@ export function buildNotificationOpenApi() {
       [emailPath]: {
         post: {
           operationId: 'queueEmail',
-          summary: 'Xếp hàng gửi email xác thực hoặc vé QR',
+          summary: 'Xếp hàng gửi email xác thực, đặt lại mật khẩu hoặc vé QR',
           security: [{ serviceApiKey: [], serviceToken: [] }],
           parameters: [{
             in: 'header', name: idempotencyHeader, required: true,
@@ -47,7 +47,7 @@ export function buildNotificationOpenApi() {
         serviceApiKey: { type: 'apiKey', in: 'header', name: apiKeyHeader },
         serviceToken: {
           type: 'http', scheme: 'bearer', bearerFormat: 'JWT',
-          description: 'Token Ed25519 hạn 60 giây, aud cinema-notification, scope email:verification hoặc email:ticket',
+          description: 'Token Ed25519 hạn 60 giây, aud cinema-notification, scope email:verification, email:password-reset hoặc email:ticket',
         },
       },
     },

@@ -97,6 +97,14 @@ export function AuthProvider({ children }) {
     clearSession();
   }, [authenticatedRequest, clearSession]);
 
+  const resetPassword = useCallback(async ({ token, newPassword }) => {
+    await authRequest(`${AUTH_PREFIX}/reset-password`, {
+      body: { token, newPassword },
+    });
+    await inflightRefreshPromise;
+    clearSession();
+  }, [clearSession]);
+
   const logout = useCallback(async () => {
     try {
       await authRequest(`${AUTH_PREFIX}/logout`, { method: 'POST' });
@@ -106,6 +114,16 @@ export function AuthProvider({ children }) {
       clearSession();
     }
   }, [clearSession]);
+
+  const logoutAll = useCallback(async () => {
+    await authenticatedRequest(`${AUTH_PREFIX}/logout-all`, {
+      method: 'POST',
+    });
+
+    // Chờ refresh đang chạy cập nhật xong để phiên không xuất hiện lại sau khi xóa.
+    await inflightRefreshPromise;
+    clearSession();
+  }, [authenticatedRequest, clearSession]);
 
   useEffect(() => {
     let active = true;
@@ -132,11 +150,13 @@ export function AuthProvider({ children }) {
       login,
       register,
       getProfile,
+      resetPassword,
       changePassword,
       refresh,
       logout,
+      logoutAll,
     }),
-    [session, isInitializing, setSession, clearSession, login, register, getProfile, changePassword, refresh, logout],
+    [session, isInitializing, setSession, clearSession, login, register, getProfile, resetPassword, changePassword, refresh, logout, logoutAll],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

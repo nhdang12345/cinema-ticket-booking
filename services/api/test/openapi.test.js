@@ -19,6 +19,43 @@ describe('OpenAPI routes', () => {
     expect(body.components.responses.ApiError).toBeDefined();
   });
 
+  it('includes A5 and A8 auth operations in the shared API document', async () => {
+    const { body } = await request(app).get('/api/openapi.json').expect(200);
+    const operations = [
+      ['/auth/register', 'post', []],
+      ['/auth/logout-all', 'post', [{ bearerAuth: [] }]],
+      ['/auth/change-password', 'post', [{ bearerAuth: [] }]],
+      ['/admin/users', 'get', [{ bearerAuth: [] }]],
+      ['/admin/users/{userId}/access', 'patch', [{ bearerAuth: [] }]],
+      ['/admin/users/{userId}/lock', 'patch', [{ bearerAuth: [] }]],
+      ['/admin/users/{userId}/unlock', 'patch', [{ bearerAuth: [] }]],
+    ];
+
+    expect(body.servers).toEqual([{ url: '/api' }]);
+
+    for (const [path, method, security] of operations) {
+      expect(body.paths[path]?.[method]?.security).toEqual(security);
+      expect(body.paths[`/api${path}`]).toBeUndefined();
+    }
+
+    expect(body.tags).toEqual(expect.arrayContaining([
+      expect.objectContaining({ name: 'Auth' }),
+      expect.objectContaining({ name: 'Admin Users' }),
+    ]));
+    expect(body.components.securitySchemes.bearerAuth).toBeDefined();
+    expect(body.components.parameters.Origin).toBeDefined();
+    expect(body.components.responses.ClearSession).toBeDefined();
+    expect(body.components.responses.ApiError).toBeDefined();
+    expect(body.components.schemas.NewPassword).toBeDefined();
+    expect(body.components.schemas.UpdateUserAccess).toBeDefined();
+    expect(body.components.schemas.AdminUser.properties.lockedAt).toBeDefined();
+
+    const queryNames = body.paths['/admin/users'].get.parameters.map(({ name }) => name);
+    expect(queryNames).toEqual(expect.arrayContaining([
+      'page', 'pageSize', 'q', 'role', 'cinemaId', 'status',
+    ]));
+  });
+
   it('serves Swagger and its configuration from the API origin', async () => {
     await request(app).get('/api/docs').expect('Location', '/api/docs/').expect(301);
     const page = await request(app).get('/api/docs/').expect('Content-Type', /html/).expect(200);

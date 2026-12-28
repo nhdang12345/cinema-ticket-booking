@@ -227,6 +227,40 @@ describe('movie browsing layout', () => {
     expect(screen.getByRole('button', { name: 'Tiếp tục chọn ghế' })).toBeDisabled();
   });
 
+  it('waits for the grouped showtime search and clears results when resetting it', async () => {
+    const user = userEvent.setup();
+    const showtimeRequests = () => environment.requests.filter(({ path }) => path === '/showtimes');
+    renderPage('/showtimes');
+
+    const form = screen.getByRole('form', { name: 'Bộ lọc lịch chiếu' });
+    const cinema = within(form).getByLabelText('Rạp chiếu');
+    const search = within(form).getByRole('button', { name: 'Tìm kiếm', exact: true });
+    await within(form).findByRole('option', { name: 'Chọn rạp', exact: true });
+    expect(cinema).toHaveValue('');
+    expect(cinema.selectedOptions[0]).toHaveTextContent('Chọn rạp');
+    await user.click(search);
+    expect(screen.getByText('Chọn thông tin để xem lịch chiếu')).toBeInTheDocument();
+    expect(showtimeRequests()).toHaveLength(0);
+
+    await user.selectOptions(cinema, cinemaId);
+    const movieInput = within(form).getByRole('combobox', { name: 'Tìm tên phim' });
+    await user.type(movieInput, 'Trăng');
+    await user.click(await within(form).findByRole('option', { name: /Đêm Trăng/ }));
+    expect(within(form).getByRole('button', { name: 'Bỏ chọn phim' })).toBeInTheDocument();
+    expect(showtimeRequests()).toHaveLength(0);
+    await user.click(search);
+    expect(await screen.findByRole('link', { name: /Đặt vé Đêm Trăng/ })).toHaveAttribute('href', `/booking/${showtime.id}`);
+    expect(showtimeRequests()).toHaveLength(1);
+    expect(showtimeRequests()[0].query.get('movieId')).toBe(movieId);
+    expect(showtimeRequests()[0].query.get('cinemaId')).toBe(cinemaId);
+    expect(showtimeRequests()[0].query.has('q')).toBe(false);
+
+    await user.click(within(form).getByRole('button', { name: 'Đặt lại' }));
+    expect(screen.getByText('Chọn thông tin để xem lịch chiếu')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Đặt vé Đêm Trăng/ })).not.toBeInTheDocument();
+    expect(showtimeRequests()).toHaveLength(1);
+  });
+
   it('filters by cinema and date and links each showtime to its own booking route', async () => {
     const laterShowtime = {
       ...showtime,

@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAuth } from '@/features/auth/AuthContext.jsx';
 import ProfileBookingHistory from '@/features/auth/ProfileBookingHistory.jsx';
@@ -48,6 +50,48 @@ function ProfileDetails({ getProfile }) {
   );
 }
 
+function LogoutAllButton() {
+  const { logoutAll } = useAuth();
+  const navigate = useNavigate();
+  const [isPending, setIsPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleLogoutAll() {
+    if (isPending) return;
+
+    if (!window.confirm('Đăng xuất khỏi tất cả thiết bị, kể cả thiết bị này?')) {
+      return;
+    }
+
+    setError('');
+    setIsPending(true);
+
+    try {
+      await logoutAll();
+      toast.success('Đã đăng xuất khỏi tất cả thiết bị');
+      navigate('/login', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Không thể đăng xuất khỏi tất cả thiết bị');
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  return (
+    <div className="space-y-2 border-t pt-4">
+      {error && <p role="alert" className="text-destructive">{error}</p>}
+      <Button
+        type="button"
+        variant="outline"
+        onClick={handleLogoutAll}
+        disabled={isPending}
+      >
+        {isPending ? 'Đang đăng xuất…' : 'Đăng xuất mọi thiết bị'}
+      </Button>
+    </div>
+  );
+}
+
 export default function ProfilePage() {
   const { user, isInitializing, getProfile } = useAuth();
 
@@ -61,7 +105,10 @@ export default function ProfilePage() {
           {isInitializing ? (
             <p role="status">Đang kiểm tra phiên đăng nhập…</p>
           ) : user ? (
-            <ProfileDetails key={user.id} getProfile={getProfile} />
+            <>
+              <ProfileDetails key={user.id} getProfile={getProfile} />
+              <LogoutAllButton key={user.id} />
+            </>
           ) : (
             <Link to="/login" className="text-primary hover:underline">Đăng nhập để xem hồ sơ</Link>
           )}
