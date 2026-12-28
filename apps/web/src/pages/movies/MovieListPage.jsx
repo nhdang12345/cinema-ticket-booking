@@ -9,7 +9,7 @@ export default function MovieListPage() {
   return (
     <section className="space-y-6 pb-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight">{params.view === 'upcoming' ? 'Phim sắp chiếu' : 'Phim đang chiếu'}</h1>
+        <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">{params.view === 'upcoming' ? 'Phim sắp chiếu' : 'Phim đang chiếu'}</h1>
         {movies.data && movies.isFetching && <p role="status" className="text-sm text-muted-foreground">Đang cập nhật phim…</p>}
       </div>
       <MovieToolbar browser={params} />
