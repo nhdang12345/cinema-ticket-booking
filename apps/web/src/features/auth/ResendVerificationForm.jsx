@@ -10,10 +10,10 @@ const schema = z.object({
   email: z.string().trim().email('Email không hợp lệ'),
 });
 
-const GENERIC_MESSAGE = 'Nếu email tồn tại và chưa xác thực, hệ thống đã gửi lại liên kết xác thực. Vui lòng kiểm tra hộp thư.';
+const RESEND_MESSAGE = 'Đã nhận yêu cầu gửi lại. Hãy kiểm tra hộp thư đến và thư rác.';
 
 /** Form gửi lại email xác thực, dùng ở trang đăng ký và trang xác thực email. */
-export function ResendVerificationForm({ defaultEmail = '' }) {
+export function ResendVerificationForm({ defaultEmail = '', showEmailField = true }) {
   const [result, setResult] = useState(null); // { type: 'success' | 'error', message }
 
   const {
@@ -28,8 +28,8 @@ export function ResendVerificationForm({ defaultEmail = '' }) {
   const onSubmit = async ({ email }) => {
     setResult(null);
     try {
-      const data = await resendVerification(email);
-      setResult({ type: 'success', message: data?.message ?? GENERIC_MESSAGE });
+      await resendVerification(email);
+      setResult({ type: 'success', message: RESEND_MESSAGE });
     } catch (err) {
       setResult({ type: 'error', message: err.message || 'Không gửi lại được email, vui lòng thử lại sau' });
     }
@@ -37,15 +37,19 @@ export function ResendVerificationForm({ defaultEmail = '' }) {
 
   return (
     <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-3">
-      <FormField
-        label="Email đã đăng ký"
-        type="email"
-        autoComplete="email"
-        placeholder="name@example.com"
-        required
-        error={errors.email?.message}
-        {...register('email')}
-      />
+      {showEmailField ? (
+        <FormField
+          label="Email đã đăng ký"
+          type="email"
+          autoComplete="email"
+          placeholder="name@example.com"
+          required
+          error={errors.email?.message}
+          {...register('email')}
+        />
+      ) : (
+        <input type="hidden" {...register('email')} />
+      )}
 
       {result && (
         <p

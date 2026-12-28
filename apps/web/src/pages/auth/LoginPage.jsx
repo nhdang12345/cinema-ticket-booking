@@ -59,7 +59,7 @@ export default function LoginPage() {
         </CardHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pb-5">
             {serverError && (
               <div
                 role="alert"

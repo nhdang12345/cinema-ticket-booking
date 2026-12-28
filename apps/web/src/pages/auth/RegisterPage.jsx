@@ -75,7 +75,7 @@ export default function RegisterPage() {
         </CardHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} noValidate>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-4 pb-5">
             {serverError && (
               <div
                 role="alert"
@@ -153,7 +153,7 @@ export default function RegisterPage() {
 
 /** Màn hình sau khi đăng ký: báo đã gửi email xác thực, hoặc cho gửi lại nếu chưa gửi được. */
 function RegisteredNotice({ email, emailSent }) {
-  const failed = emailSent === false;
+  const failed = !emailSent;
 
   return (
     <div className="mx-auto flex max-w-md flex-col justify-center py-8">
@@ -164,16 +164,19 @@ function RegisteredNotice({ email, emailSent }) {
           </CardTitle>
           <CardDescription role="status">
             {failed
-              ? `Tài khoản ${email} đã được tạo nhưng hệ thống chưa gửi được email xác thực. Bạn có thể gửi lại bên dưới.`
-              : `Tài khoản đã được tạo. Chúng tôi đã gửi liên kết xác thực đến ${email}.`}
+              ? `Tài khoản đã được tạo, nhưng chưa gửi được email xác thực đến ${email}.`
+              : `Đã gửi liên kết xác thực đến ${email}. Hãy kiểm tra hộp thư đến và thư rác.`}
           </CardDescription>
         </CardHeader>
 
-        {failed && (
-          <CardContent>
-            <ResendVerificationForm defaultEmail={email} />
-          </CardContent>
-        )}
+        <CardContent className="space-y-3">
+          {!failed && (
+            <p className="text-sm text-muted-foreground">
+              Chưa thấy email? Hãy đợi 1 phút rồi gửi lại.
+            </p>
+          )}
+          <ResendVerificationForm defaultEmail={email} showEmailField={false} />
+        </CardContent>
 
         <CardFooter className="flex flex-col gap-3 pt-4">
           <Button asChild className="w-full">
