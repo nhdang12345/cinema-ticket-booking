@@ -8,7 +8,7 @@ import { createAuthenticate } from '../../src/middlewares/auth.js';
 import { createRateLimiters } from '../../src/middlewares/security.js';
 import * as authRepository from '../../src/modules/auth/auth.repository.js';
 import { createAuthRouter, createAuthRouters } from '../../src/modules/auth/auth.routes.js';
-import { signAccessToken } from '../../src/modules/auth/auth.tokens.js';
+import { generatePasswordResetToken, hashToken, signAccessToken } from '../../src/modules/auth/auth.tokens.js';
 
 const testDbUrl = process.env.TEST_DATABASE_URL ?? process.env.DATABASE_URL_TEST;
 const ALLOWED_ORIGIN = 'http://localhost:5173';
@@ -476,6 +476,68 @@ describe.skipIf(!testDbUrl)('Auth API Integration', () => {
 
     await expectSessionsRevoked(target.userId, target.sessions);
     await request(app).post('/api/auth/login').send(target.credentials).expect(200);
+  });
+
+  it('A17: gửi cùng phản hồi, dùng link một lần và thu hồi mọi phiên sau khi đặt lại', async () => {
+    const { userId, credentials, sessions } = await createUserSessions('recover@example.test', 'Recover User');
+    await db('users').where({ id: userId }).update({ email_verified_at: db.fn.now() });
+    const mailer = { sendPasswordResetEmail: vi.fn() };
+    const router = createAuthRouter({ db, config, mailer });
+    const resetApp = createApp({ config, routes: [['/api/auth', router]] });
+    const forgot = (email) => request(resetApp).post('/api/auth/forgot-password').send({ email });
+    const reset = (token, newPassword = 'NewPassword@456') => request(resetApp)
+      .post('/api/auth/reset-password').set('Origin', ALLOWED_ORIGIN).send({ token, newPassword });
+
+    const missing = await forgot('unknown@example.test').expect(202);
+    const known = await forgot(credentials.email.toUpperCase()).expect(202);
+    expect(known.body).toEqual(missing.body);
+    expect(known.headers['cache-control']).toBe('no-store');
+
+    await vi.waitFor(() => expect(mailer.sendPasswordResetEmail).toHaveBeenCalledTimes(1));
+    const { to, resetUrl } = mailer.sendPasswordResetEmail.mock.calls[0][0];
+    expect(to).toBe(credentials.email);
+    const url = new URL(resetUrl);
+    const token = new URLSearchParams(url.hash.slice(1)).get('token');
+    expect(url.pathname).toBe('/reset-password');
+    expect(url.search).toBe('');
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+
+    const resetRow = await db('password_resets').where({ user_id: userId }).first();
+    expect(resetRow.token_hash).toBe(hashToken(token));
+    expect(resetRow.expires_at - resetRow.created_at).toBeGreaterThan(29 * 60 * 1000);
+
+    const expired = generatePasswordResetToken();
+    const otherLink = generatePasswordResetToken();
+    await db('password_resets').insert([
+      { user_id: userId, token_hash: hashToken(expired), expires_at: db.raw("now() - interval '1 second'") },
+      { user_id: userId, token_hash: hashToken(otherLink), expires_at: db.raw("now() + interval '30 minutes'") },
+    ]);
+
+    const invalid = await reset(expired).expect(400);
+    expect(invalid.body.error.code).toBe('INVALID_PASSWORD_RESET_TOKEN');
+    await reset(token, 'ắ'.repeat(25)).expect(400);
+    await request(resetApp).post('/api/auth/reset-password').send({ token, newPassword: 'NewPassword@456' })
+      .expect(403);
+
+    const concurrent = await Promise.all([reset(token), reset(token)]);
+    expect(concurrent.map(({ status }) => status).sort()).toEqual([204, 400]);
+    const success = concurrent.find(({ status }) => status === 204);
+    expect(success.headers['set-cookie'][0]).toMatch(/^refresh_token=;/);
+    await reset(otherLink).expect(400);
+    await expectSessionsRevoked(userId, sessions);
+
+    await request(app).post('/api/auth/login').send(credentials).expect(401);
+    await request(app).post('/api/auth/login')
+      .send({ ...credentials, password: 'NewPassword@456' }).expect(200);
+  });
+
+  it('A17: giới hạn yêu cầu đặt lại mật khẩu theo IP', async () => {
+    const forgot = () => request(app).post('/api/auth/forgot-password').send({ email: 'missing@example.test' });
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      await forgot().expect(202);
+    }
+    const limited = await forgot().expect(429);
+    expect(limited.body.error.code).toBe('RATE_LIMITED');
   });
 
   it('A5: đăng xuất mọi phiên thu hồi hai nhóm token của cùng tài khoản', async () => {

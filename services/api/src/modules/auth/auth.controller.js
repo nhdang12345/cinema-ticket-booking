@@ -90,6 +90,25 @@ export function createAuthController(service, config) {
       }
     },
 
+    requestPasswordReset(req, res, next) {
+      try {
+        const result = service.requestPasswordReset(req.valid.body.email);
+        return res.status(202).json(result);
+      } catch (err) {
+        return next(err);
+      }
+    },
+
+    async resetPassword(req, res, next) {
+      try {
+        await service.resetPassword(req.valid.body);
+        res.clearCookie(REFRESH_COOKIE_NAME, clearCookieOptions);
+        return res.status(204).send();
+      } catch (err) {
+        return next(err);
+      }
+    },
+
     async logoutAll(req, res, next) {
       try {
         await service.logoutAll(req.auth.userId);

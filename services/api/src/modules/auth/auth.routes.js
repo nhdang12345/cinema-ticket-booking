@@ -1,17 +1,19 @@
 import { Router } from 'express';
 import { authorize, createAuthenticate } from '../../middlewares/auth.js';
-import { noStore, requireAllowedOrigin } from '../../middlewares/security.js';
+import { createPasswordResetLimiter, noStore, requireAllowedOrigin } from '../../middlewares/security.js';
 import { validate } from '../../middlewares/validate.js';
 import { createAuthController } from './auth.controller.js';
 import { createAuthMailer } from './auth.mailer.js';
 import { createAuthRepository } from './auth.repository.js';
 import {
   changePasswordSchema,
+  forgotPasswordSchema,
   listUsersQuerySchema,
   lockUserParamsSchema,
   loginSchema,
   registerSchema,
   resendVerificationSchema,
+  resetPasswordSchema,
   updateUserAccessSchema,
   verifyEmailSchema,
 } from './auth.schemas.js';
@@ -59,6 +61,20 @@ export function createAuthRouters({ db, config, loginLimiter, resendLimiter, mai
   } else {
     router.post('/login', validate({ body: loginSchema }), controller.login);
   }
+
+  router.post(
+    '/forgot-password',
+    createPasswordResetLimiter(5),
+    validate({ body: forgotPasswordSchema }),
+    controller.requestPasswordReset,
+  );
+  router.post(
+    '/reset-password',
+    createPasswordResetLimiter(10),
+    checkOrigin,
+    validate({ body: resetPasswordSchema }),
+    controller.resetPassword,
+  );
 
   router.post('/refresh', checkOrigin, controller.refresh);
   router.post('/logout', checkOrigin, controller.logout);

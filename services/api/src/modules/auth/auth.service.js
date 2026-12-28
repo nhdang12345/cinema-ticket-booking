@@ -3,11 +3,14 @@ import bcrypt from 'bcrypt';
 import { AppError } from '../../utils/errors.js';
 import { toAdminUser, toSafeUser } from './auth.schemas.js';
 import {
+  generatePasswordResetToken,
   generateRefreshToken,
   generateVerificationToken,
   hashToken,
   signAccessToken,
 } from './auth.tokens.js';
+
+const PASSWORD_RESET_TTL_MINUTES = 30;
 
 // Hash giả hợp lệ để chống timing attack khi email không tồn tại
 const DUMMY_BCRYPT_HASH = '$2b$10$CwTycUXWue0Thq9StjUM0uJ8h7rY8wN0oY3bP7E9l6u1J6k9z8e5W';
@@ -65,6 +68,35 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
     if (pendingMail) {
       await mailer.sendVerificationEmail(pendingMail);
     }
+  }
+
+  async function sendPasswordResetInBackground(email) {
+    const user = await repo.findUserByEmail(email);
+    if (!user?.email_verified_at || user.locked_at) return;
+
+    const mail = await db.transaction(async (trx) => {
+      const lockedUser = await repo.findUserByIdForUpdate(user.id, trx);
+      if (!lockedUser?.email_verified_at || lockedUser.locked_at || lockedUser.email.toLowerCase() !== email) {
+        return null;
+      }
+      if (!(await repo.canIssuePasswordReset(user.id, trx))) return null;
+
+      const rawToken = generatePasswordResetToken();
+      const reset = await repo.insertPasswordReset({
+        userId: user.id,
+        tokenHash: hashToken(rawToken),
+        ttlMinutes: PASSWORD_RESET_TTL_MINUTES,
+      }, trx);
+
+      return {
+        resetId: reset.id,
+        to: lockedUser.email,
+        fullName: lockedUser.full_name,
+        resetUrl: new URL(`/reset-password#token=${rawToken}`, config.WEB_BASE_URL).href,
+      };
+    });
+
+    if (mail) await mailer.sendPasswordResetEmail(mail);
   }
 
   return {
@@ -318,6 +350,34 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
       return { user: toSafeUser(user) };
     },
 
+    requestPasswordReset(email) {
+      void sendPasswordResetInBackground(email).catch(() => {
+        logger?.error('Không xử lý được yêu cầu đặt lại mật khẩu');
+      });
+      return { message: 'Nếu email đủ điều kiện, bạn sẽ nhận được liên kết đặt lại mật khẩu.' };
+    },
+
+    async resetPassword({ token, newPassword }) {
+      const invalid = () => new AppError(
+        400,
+        'INVALID_PASSWORD_RESET_TOKEN',
+        'Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn',
+      );
+      const preview = await repo.findValidPasswordReset(hashToken(token));
+      if (!preview) throw invalid();
+
+      const passwordHash = await bcrypt.hash(newPassword, config.BCRYPT_COST);
+      await db.transaction(async (trx) => {
+        const user = await repo.findUserByIdForUpdate(preview.user_id, trx);
+        if (!user?.email_verified_at || user.locked_at) throw invalid();
+        if (!(await repo.consumePasswordReset(preview.id, trx))) throw invalid();
+
+        await repo.updatePasswordHash(user.id, passwordHash, trx);
+        await repo.revokePendingPasswordResets(user.id, trx);
+        await repo.revokeUserRefreshTokens(user.id, trx);
+      });
+    },
+
     async logoutAll(userId) {
       await db.transaction(async (trx) => {
         const user = await repo.findUserByIdForUpdate(userId, trx);
@@ -346,6 +406,7 @@ export function createAuthService({ db, repo, config, mailer, logger }) {
 
         const passwordHash = await bcrypt.hash(newPassword, config.BCRYPT_COST);
         await repo.updatePasswordHash(user.id, passwordHash, trx);
+        await repo.revokePendingPasswordResets(user.id, trx);
         await repo.revokeUserRefreshTokens(user.id, trx);
       });
     },

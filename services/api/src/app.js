@@ -20,6 +20,7 @@ export const logger = pino({
       'req.headers["x-webhook-signature"]',
       'res.headers["set-cookie"]',
       '*.password',
+      '*.newPassword',
       '*.token',
       '*.refreshToken',
       '*.accessToken',

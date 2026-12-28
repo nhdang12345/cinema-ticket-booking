@@ -22,6 +22,14 @@ const verification = {
     verificationUrl: 'https://example.test/verify?token=sample&from=cinema',
   },
 };
+const passwordReset = {
+  template: 'password_reset',
+  recipient: 'guest@example.test',
+  data: {
+    fullName: 'Lan <em>&',
+    resetUrl: 'https://example.test/reset-password#token=sample',
+  },
+};
 const ticket = {
   template: 'ticket',
   recipient: 'guest@example.test',
@@ -70,6 +78,12 @@ describe('notification email endpoint', () => {
     await post(verification).set('Authorization', await bearer('email:verification')).expect(202);
   });
 
+  it('requires the password reset scope for the password reset template', async () => {
+    await post(passwordReset).set('Authorization', await bearer('email:verification')).expect(403);
+    await post(passwordReset).set('Authorization', await bearer('email:password-reset')).expect(202);
+    expect(enqueue).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects missing idempotency key and unsafe verification URLs', async () => {
     await request(app).post(path).set('X-Service-Api-Key', apiKey)
       .set('Authorization', authorization).send(verification).expect(400);
@@ -110,6 +124,14 @@ describe('mail templates', () => {
     expect(message.html).toContain('Lan &lt;em&gt;&amp;');
     expect(message.html).toContain('token=sample&amp;from=cinema');
     expect(message.text).toContain(verification.data.verificationUrl);
+  });
+
+  it('renders the password reset link and escapes names', async () => {
+    const message = await renderEmail(passwordReset, notificationId);
+    expect(message.subject).toBe('Đặt lại mật khẩu Cinema');
+    expect(message.html).toContain('Lan &lt;em&gt;&amp;');
+    expect(message.html).toContain(passwordReset.data.resetUrl);
+    expect(message.text).toContain(passwordReset.data.resetUrl);
   });
 
   it('renders one embedded PNG per seat and shows the local movie time', async () => {

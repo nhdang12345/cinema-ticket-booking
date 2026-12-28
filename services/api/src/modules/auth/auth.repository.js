@@ -137,6 +137,54 @@ export function createAuthRepository(db) {
         });
     },
 
+    async canIssuePasswordReset(userId, trx) {
+      const { hourly, recent } = await trx('password_resets')
+        .where({ user_id: userId })
+        .whereRaw("created_at > clock_timestamp() - INTERVAL '1 hour'")
+        .select(
+          trx.raw('count(*) as hourly'),
+          trx.raw("count(*) FILTER (WHERE created_at > clock_timestamp() - INTERVAL '1 minute') as recent"),
+        )
+        .first();
+      return Number(recent) === 0 && Number(hourly) < 5;
+    },
+
+    async insertPasswordReset({ userId, tokenHash, ttlMinutes }, trx) {
+      const [reset] = await trx('password_resets').insert({
+        user_id: userId,
+        token_hash: tokenHash,
+        expires_at: trx.raw("clock_timestamp() + (? * INTERVAL '1 minute')", [ttlMinutes]),
+      }).returning('id');
+      return reset;
+    },
+
+    findValidPasswordReset(tokenHash) {
+      return db('password_resets')
+        .where({ token_hash: tokenHash })
+        .whereNull('used_at')
+        .whereNull('revoked_at')
+        .whereRaw('expires_at > clock_timestamp()')
+        .first('id', 'user_id');
+    },
+
+    async consumePasswordReset(id, trx) {
+      const changed = await trx('password_resets')
+        .where({ id })
+        .whereNull('used_at')
+        .whereNull('revoked_at')
+        .whereRaw('expires_at > clock_timestamp()')
+        .update({ used_at: trx.raw('clock_timestamp()') });
+      return changed === 1;
+    },
+
+    async revokePendingPasswordResets(userId, trx) {
+      await trx('password_resets')
+        .where({ user_id: userId })
+        .whereNull('used_at')
+        .whereNull('revoked_at')
+        .update({ revoked_at: trx.raw('clock_timestamp()') });
+    },
+
     async revokeUserRefreshTokens(userId, trx) {
       return trx('refresh_tokens')
         .where({ user_id: userId })

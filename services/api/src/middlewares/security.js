@@ -47,6 +47,23 @@ export function createCorsMiddleware(allowedOrigins) {
   });
 }
 
+export function createPasswordResetLimiter(limit) {
+  return rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit,
+    standardHeaders: true,
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.status(429).json({
+        error: {
+          code: 'RATE_LIMITED',
+          message: 'Quá nhiều yêu cầu đặt lại mật khẩu, vui lòng thử lại sau',
+        },
+      });
+    },
+  });
+}
+
 /**
  * Tạo các rate limiter toàn cục, đăng nhập (chỉ đếm lần thất bại), gửi lại email xác thực, giữ ghế, tra cứu/hủy và soát vé.
  * @param {{
