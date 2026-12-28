@@ -1,17 +1,35 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, CalendarDays, Clock3, Play, Ticket } from 'lucide-react';
-import { z } from 'zod';
 import { useMovie } from '@/features/catalog/hooks.js';
+import { movieIdSchema, movieNotFound } from '@/features/catalog/movie-ssr.js';
 import { MoviePoster } from '@/features/catalog/CatalogResults.jsx';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/format.js';
 
 export default function MovieDetailPage() {
   const { id } = useParams();
-  const valid = z.uuid().safeParse(id).success;
+  const valid = movieIdSchema.safeParse(id).success;
   const movie = useMovie(valid ? id : undefined);
-  if (!valid || movie.isError) {
-    return <section className="space-y-4"><h1 className="text-2xl font-semibold">Không tìm thấy thông tin phim</h1><Link to="/movies" className="underline">Về danh sách phim</Link></section>;
+  const missing = !valid || movie.data === null || movie.error?.status === 404;
+  const title = missing ? movieNotFound : movie.data && `${movie.data.title} | Cinema`;
+  useEffect(() => {
+    if (title) {
+      document.title = title;
+      return () => { document.title = 'Đặt vé xem phim'; };
+    }
+  }, [title]);
+  if (missing) {
+    return <section className="space-y-4"><h1 className="text-2xl font-semibold">{movieNotFound}</h1><Link to="/movies" className="underline">Về danh sách phim</Link></section>;
+  }
+  if (movie.isError) {
+    return (
+      <section className="space-y-4">
+        <h1 className="text-2xl font-semibold">Không tải được thông tin phim</h1>
+        <Button type="button" variant="outline" onClick={() => movie.refetch()} disabled={movie.isFetching}>Thử lại</Button>
+        <Link to="/movies" className="block underline">Về danh sách phim</Link>
+      </section>
+    );
   }
   if (movie.isPending) {
     return <p role="status">Đang tải thông tin phim…</p>;

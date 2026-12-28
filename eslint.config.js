@@ -23,7 +23,7 @@ export default [
 
   // Backend, script, file cấu hình, E2E: chạy trên Node
   {
-    files: ['services/**/*.js', 'e2e/**/*.js', 'scripts/**/*.js', '*.config.js', 'apps/web/*.config.js'],
+    files: ['services/**/*.js', 'e2e/**/*.js', 'scripts/**/*.js', '*.config.js', 'apps/web/*.config.js', 'apps/web/{api,server}/**/*.js'],
     languageOptions: { globals: { ...globals.node } },
   },
 

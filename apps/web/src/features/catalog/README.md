@@ -7,7 +7,7 @@ Các route khách hàng dùng API thật, không yêu cầu đăng nhập:
 | `/` | Hai khối phim đang chiếu, sắp chiếu | `GET /movies` |
 | `/movies` | Danh sách phim, bộ lọc, phân trang và sắp xếp | `GET /movies`, `/genres`, `/cinemas` |
 | `/showtimes` | Tìm lịch theo phim, rạp, ngày hoặc định dạng và đặt vé từng suất | `GET /showtimes`, `/cinemas`, `/movies` và `/movies/:id` |
-| `/movies/:id` | Chi tiết phim CSR, trailer và nút Đặt vé | `GET /movies/:id` |
+| `/movies/:id` | Chi tiết phim SSR khi mở trực tiếp, trailer và nút Đặt vé | `GET /movies/:id` |
 | `/movies/:id/book` | Chọn ngày, thành phố, rạp và suất của phim, có thanh tóm tắt | `GET /movies/:id`, `GET /showtimes?movieId=<id>` |
 
 Từ trang chủ hoặc danh sách phim, thẻ phim mở chi tiết. Nút **Đặt vé** mở bộ chọn suất của phim đó. Khi khách bấm **Tiếp tục chọn ghế**, route `/booking/<showtimeId>` của TV3 nhận ID suất. Trang lịch chiếu chung cũng có đường dẫn thẳng đến route này.
@@ -19,6 +19,7 @@ Từ trang chủ hoặc danh sách phim, thẻ phim mở chi tiết. Nút **Đ�
 - `params.js` chỉ chuyển tiếp filter được API public hỗ trợ, từ chối query lặp và giá trị không hợp lệ trước khi tải kết quả. Sort dùng chuỗi `field:asc/desc` theo allowlist B6. `/showtimes` giữ phân trang server, mặc định 20 kết quả. Trang chờ ít nhất một tiêu chí tìm kiếm, hoặc đọc tiêu chí từ liên kết có sẵn, trước khi tải suất.
 - `browse.js` lấy đủ các trang phim theo q/genre/sort rồi phân nhóm theo `releaseDate` và ngày Việt Nam. Thanh **Phim** chọn `view=now/upcoming` trên URL. Mỗi trang có tối đa 8 phim thuộc nhóm đang chọn. Khả năng đặt vé vẫn dựa trên suất on_sale tương lai.
 - Thẻ danh sách hiển thị poster, tên, thể loại, thời lượng, ngày khởi chiếu và tóm tắt tối đa ba dòng. Tóm tắt có sẵn trong API danh sách.
+- Khi mở trực tiếp trang chi tiết phim, HTML SSR nạp sẵn dữ liệu vào cache cho lượt hydrate.
 - Bộ lọc, trang và sort lưu trên URL. Đổi nhóm phim, thể loại hoặc thứ tự sắp xếp đưa về trang 1. Thể loại và sắp xếp áp dụng khi đổi. Nhấn Enter trong ô tìm kiếm để áp dụng từ khóa.
 - Form dùng `useForm` và `zodResolver` với schema trong `params.js`. Thanh lọc phim dùng register/Controller. Form lịch chiếu dùng `FormProvider/useFormContext` chia sẻ control và lỗi cho các trường con.
 - Autocomplete debounce 300 ms và gọi `/movies?q=...&pageSize=8`. Dùng phím lên/xuống để chọn hoặc Escape để đóng gợi ý. Trên danh sách phim, Enter mở chi tiết phim đang chọn hoặc áp dụng từ khóa. Trên trang lịch chiếu, chọn phim gợi ý rồi nhấn **Tìm kiếm** để áp dụng cùng các tiêu chí khác.
