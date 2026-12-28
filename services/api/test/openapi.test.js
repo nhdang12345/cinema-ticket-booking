@@ -56,6 +56,31 @@ describe('OpenAPI routes', () => {
     ]));
   });
 
+  it('documents login, session cookies, profile and email verification', async () => {
+    const { body } = await request(app).get('/api/openapi.json').expect(200);
+    const operations = [
+      ['/auth/login', 'post', '200', []],
+      ['/auth/refresh', 'post', '200', [{ refreshCookie: [] }]],
+      ['/auth/logout', 'post', '204', []],
+      ['/auth/me', 'get', '200', [{ bearerAuth: [] }]],
+      ['/auth/verify-email', 'post', '200', []],
+      ['/auth/resend-verification', 'post', '200', []],
+    ];
+    for (const [path, method, status, security] of operations) {
+      const operation = body.paths[path][method];
+      expect(operation.security).toEqual(security);
+      expect(operation.responses[status]).toBeDefined();
+      expect(body.paths[`/api${path}`]).toBeUndefined();
+    }
+    expect(body.components.securitySchemes.refreshCookie)
+      .toEqual({ type: 'apiKey', in: 'cookie', name: 'refresh_token' });
+    expect(body.paths['/auth/refresh'].post.parameters).toContainEqual({
+      $ref: '#/components/parameters/Origin',
+    });
+    expect(body.paths['/auth/login'].post.responses['200'].headers['Set-Cookie']).toBeDefined();
+    expect(body.paths['/auth/logout'].post.responses['204'].headers['Set-Cookie']).toBeDefined();
+  });
+
   it('serves Swagger and its configuration from the API origin', async () => {
     await request(app).get('/api/docs').expect('Location', '/api/docs/').expect(301);
     const page = await request(app).get('/api/docs/').expect('Content-Type', /html/).expect(200);

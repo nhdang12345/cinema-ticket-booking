@@ -90,7 +90,7 @@ describe('D5 OpenAPI', () => {
     for (const [path, methods] of Object.entries(document.paths)) expect(merged.paths[path]).toEqual(methods);
     const ids = Object.values(merged.paths).flatMap((methods) => Object.values(methods).map((item) => item.operationId));
     expect(new Set(ids).size).toBe(ids.length);
-    expect(merged.components.securitySchemes).toEqual(document.components.securitySchemes);
+    expect(merged.components.securitySchemes.bearerAuth).toEqual(document.components.securitySchemes.bearerAuth);
     // Fragment không dùng $ref nên không phụ thuộc components của module khác.
     expect(JSON.stringify(document.paths)).not.toContain('"$ref"');
   });

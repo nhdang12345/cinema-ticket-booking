@@ -26,7 +26,7 @@ async function waitForVerificationHash(request, email) {
 }
 
 test.describe('Xác thực email', () => {
-  test('đăng ký, nhận email, xác thực rồi xem hồ sơ sau đăng nhập', async ({ page, request, expectAccessible }, testInfo) => {
+  test('đăng ký, xác thực email, đăng nhập rồi xem hồ sơ và lịch sử đặt vé', async ({ page, request, expectAccessible }, testInfo) => {
     const email = `e2e-${testInfo.project.name}-${Date.now()}@cinema.local`;
 
     await page.goto('/register');
@@ -61,6 +61,15 @@ test.describe('Xác thực email', () => {
     await expect(page.getByText('Hồ sơ cá nhân', { exact: true })).toBeVisible();
     await expect(page.getByText(email, { exact: true })).toBeVisible();
     await expect(page.getByText('Đã xác thực', { exact: true })).toBeVisible();
+
+    await test.step('xem lịch sử đặt vé của tài khoản vừa tạo', async () => {
+      const history = page.getByRole('region', { name: 'Lịch sử đặt vé' });
+      await expect(history.getByText('Bạn chưa đặt vé nào', { exact: true })).toBeVisible();
+      await history.getByRole('link', { name: 'Xem tất cả vé' }).click();
+      await expect(page).toHaveURL(/\/me\/bookings$/);
+      await expect(page.getByRole('heading', { name: 'Vé của tôi' })).toBeVisible();
+      await expect(page.getByText('Chưa có đơn đặt vé nào', { exact: true })).toBeVisible();
+    });
   });
 
   test('link sai hiện thông báo và form gửi lại', async ({ page, expectAccessible }) => {
