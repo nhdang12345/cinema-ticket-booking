@@ -26,8 +26,8 @@ function Choice({ selected, onClick, children }) {
     <button type="button" aria-pressed={selected} onClick={onClick}
       className={cn(
         'min-h-12 min-w-0 rounded-xl border px-3.5 py-2.5 text-left text-sm outline-none',
-        'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-        selected ? 'border-primary bg-primary text-primary-foreground' : 'bg-background hover:border-primary/50 hover:bg-muted',
+        'transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+        selected ? 'border-primary bg-primary text-primary-foreground' : 'bg-card hover:border-primary/50 hover:bg-accent',
       )}>
       {children}
     </button>
@@ -36,13 +36,13 @@ function Choice({ selected, onClick, children }) {
 
 function SelectionSummary({ movie, date, city, cinema, showtime, nextRef, onContinue }) {
   return (
-    <aside aria-label="Tóm tắt lựa chọn" className="sticky bottom-2 z-20 rounded-2xl border border-zinc-700 bg-zinc-950 p-3.5 text-zinc-50 shadow-lg sm:bottom-4 sm:p-4">
+    <aside aria-label="Tóm tắt lựa chọn" className="cinema-stage sticky bottom-2 z-20 rounded-2xl p-3.5 shadow-lg sm:bottom-4 sm:p-4">
       <div className="grid items-center gap-3 sm:grid-cols-[minmax(0,1fr)_auto] lg:gap-6">
         <div className="flex min-w-0 items-start gap-3 sm:items-center">
           <div className="hidden w-11 shrink-0 sm:block"><MoviePoster movie={movie} /></div>
           <div className="min-w-0 space-y-1.5">
             <p className="break-words text-base font-semibold leading-tight">{movie.title}</p>
-            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-zinc-300" aria-live="polite">
+            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-[var(--cinema-stage-muted)]" aria-live="polite">
               <div className="flex min-w-0 items-start gap-1.5">
                 <dt><CalendarDays aria-hidden="true" className="mt-0.5 size-4 shrink-0" /><span className="sr-only">Ngày chiếu</span></dt>
                 <dd className="tabular-nums">{date ? formatDate(dayInstant(date)) : 'Chưa chọn ngày'}</dd>
@@ -61,7 +61,7 @@ function SelectionSummary({ movie, date, city, cinema, showtime, nextRef, onCont
           </div>
         </div>
         <Button asChild={Boolean(showtime)} disabled={!showtime} size="lg"
-          className="h-11 w-full bg-zinc-50 text-zinc-950 hover:bg-zinc-200 sm:w-auto">
+          className="h-11 w-full bg-[var(--cinema-stage-foreground)] text-[var(--cinema-stage)] hover:bg-[var(--cinema-stage-muted)] sm:w-auto">
           {showtime ? (
             <Link ref={nextRef} to={`/booking/${showtime.id}`} onClick={onContinue}>
               Tiếp tục chọn ghế <ArrowRight aria-hidden="true" />
@@ -160,14 +160,14 @@ export default function ShowtimePicker({ movie }) {
 
       <CatalogResults query={{ ...schedule, data: schedule.data && { data: dates } }}
         emptyText="Phim chưa có suất chiếu mở bán." emptyHelp="Bạn có thể quay lại khi lịch chiếu được cập nhật.">
-        <ol className="divide-y rounded-2xl border">
+        <ol className="divide-y rounded-2xl border bg-card">
           {steps.map(({ key, label }, index) => (
             <li key={key} className="p-3 sm:p-4">
               <h2>
                 <button type="button" ref={(element) => { controls.current[key] = element; }}
                   disabled={index > lastAvailable} aria-expanded={active === key} aria-controls={`showtime-choices-${key}`}
                   onClick={() => { setOpen(key); setFocusTarget(null); }}
-                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring enabled:hover:bg-muted disabled:text-muted-foreground">
+                  className="flex min-h-11 w-full items-center gap-3 rounded-lg px-2 text-left outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring enabled:hover:bg-muted disabled:text-muted-foreground">
                   <span aria-hidden="true" className={cn(
                     'grid size-8 shrink-0 place-items-center rounded-lg text-sm font-semibold',
                     active === key ? 'bg-primary text-primary-foreground' : 'bg-muted',
@@ -185,7 +185,10 @@ export default function ShowtimePicker({ movie }) {
                 </button>
               </h2>
               <div id={`showtime-choices-${key}`} hidden={active !== key}>
-                <div role="group" aria-label={label} className="grid grid-cols-2 gap-2.5 px-2 pt-4 pb-2 md:grid-cols-4">
+                <div role="group" aria-label={label} className={cn(
+                  'grid grid-cols-2 gap-2.5 px-2 pt-4 pb-2 md:grid-cols-4',
+                  active === key && 'motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-top-1 motion-safe:duration-150',
+                )}>
                   {options[index].map(({ value, label: name, detail }) => (
                     <Choice key={value} selected={selected[index] === value} onClick={() => choose(index, value)}>
                       <span className="block break-words font-semibold tabular-nums">{name}</span>

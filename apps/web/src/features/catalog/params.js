@@ -8,8 +8,8 @@ export const MOVIE_SORTS = [
   ['title:desc', 'Tên phim Z–A'],
 ];
 export const SHOWTIME_SORTS = [
-  ['startsAt:asc', 'Giờ chiếu sớm nhất'],
-  ['startsAt:desc', 'Giờ chiếu muộn nhất'],
+  ['startsAt:asc', 'Sớm nhất'],
+  ['startsAt:desc', 'Muộn nhất'],
 ];
 
 const messages = {
@@ -74,7 +74,11 @@ function validateTimeRange({ date: day, timeFrom, timeTo }, context) {
 
 export const catalogFilterSchemas = {
   movies: z.object(filterFields.movies).superRefine(validateTimeRange),
-  showtimes: z.object(filterFields.showtimes).superRefine(validateTimeRange),
+  showtimes: z.object({
+    ...filterFields.showtimes,
+    movieId: uuid('movieId'),
+    q: optional(z.string().max(100, { message: messages.q })),
+  }).superRefine(validateTimeRange),
 };
 const schemas = {
   movies: z.object({
@@ -130,9 +134,8 @@ export function catalogSearch(values, kind) {
   return params;
 }
 
-export function movieShowtimesUrl(movieId, filters = {}) {
-  const { cinemaId, date: day, format, timeFrom, timeTo } = filters;
-  return `/showtimes?${catalogSearch({ movieId, cinemaId, date: day, format, timeFrom, timeTo }, 'showtimes')}`;
+export function hasShowtimeSearch(query) {
+  return Boolean(query && (query.cinemaId || query.date || query.format || query.movieId));
 }
 
 export function vietnamDate(value = new Date()) {

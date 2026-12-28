@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { Film } from 'lucide-react';
+import { ArrowUpRight, Film } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { formatDate } from '@/lib/format.js';
 import { moviePhase } from './browse.js';
@@ -51,12 +51,12 @@ export function Pagination({ pagination, onPage }) {
 export function MoviePoster({ movie }) {
   const [failed, setFailed] = useState(false);
   return (
-    <div className="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-lg bg-muted">
+    <div className="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-accent to-muted">
       <Film aria-hidden={!failed} role={failed ? 'img' : undefined}
-        aria-label={failed ? `Chưa có poster ${movie.title}` : undefined} className="size-10 text-muted-foreground" />
+        aria-label={failed ? `Chưa có poster ${movie.title}` : undefined} className="size-8 max-w-[35%] text-accent-foreground/70" />
       {!failed && (
         <img src={movie.posterUrl} alt={`Poster ${movie.title}`} width="400" height="600" loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover transition-transform duration-200 motion-safe:group-hover:scale-[1.03]"
+          className="absolute inset-0 h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-[1.025]"
           onError={() => setFailed(true)} />
       )}
       {movie.ageRating && <span className="absolute left-2 top-2 rounded bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-950">{movie.ageRating}</span>}
@@ -67,15 +67,17 @@ export function MoviePoster({ movie }) {
 export function MovieGrid({ movies, headingLevel = 'h2' }) {
   const Heading = headingLevel;
   return (
-    <ul className="grid grid-cols-2 gap-3.5 md:grid-cols-4">
+    <ul className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
       {movies.map((movie) => (
         <li key={movie.id} className="min-w-0">
-          <Link to={`/movies/${movie.id}`} className="group block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4">
+          <Link to={`/movies/${movie.id}`} className="group block h-full rounded-xl border bg-card p-2.5 outline-none transition-colors hover:border-primary/55 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-3">
             <MoviePoster movie={movie} />
             <Heading title={movie.title} className="mt-3 truncate font-semibold leading-snug group-hover:underline group-hover:underline-offset-4">{movie.title}</Heading>
             <p title={movie.genres.map((genre) => genre.name).join(', ')} className="mt-1 truncate text-sm text-muted-foreground">{movie.genres.map((genre) => genre.name).join(', ')} · {movie.durationMinutes} phút</p>
             {moviePhase(movie) === 'upcoming' && <p className="mt-1 text-sm text-muted-foreground">Khởi chiếu <time dateTime={movie.releaseDate}>{formatDate(movie.releaseDate).slice(0, 5)}</time></p>}
-            <span className="mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-primary bg-primary px-3 text-sm font-medium text-primary-foreground group-hover:bg-primary/80">Xem chi tiết</span>
+            <span className="mt-2 inline-flex min-h-7 items-center gap-1 text-sm font-medium text-primary">
+              Xem chi tiết <ArrowUpRight aria-hidden="true" className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
+            </span>
           </Link>
         </li>
       ))}
@@ -86,12 +88,13 @@ export function MovieGrid({ movies, headingLevel = 'h2' }) {
 function MovieCatalogCard({ movie }) {
   return (
     <Link to={`/movies/${movie.id}`}
-      className="group grid h-full grid-cols-[clamp(4.75rem,25vw,8rem)_minmax(0,1fr)] items-start gap-3 rounded-xl border p-3 outline-none hover:border-primary/60 hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-4 sm:p-4">
+      className="group grid h-full grid-cols-[clamp(4.75rem,23vw,8.5rem)_minmax(0,1fr)] items-start gap-3 rounded-xl border bg-card p-3 outline-none transition-colors hover:border-primary/55 hover:bg-accent/35 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:gap-4 sm:p-4">
       <MoviePoster movie={movie} />
       <div className="min-w-0 space-y-2">
-        <h2 className="break-words text-base font-semibold leading-snug group-hover:underline sm:text-lg">
-          {movie.title}
-        </h2>
+        <div className="flex items-start justify-between gap-2">
+          <h2 className="min-w-0 break-words text-base font-semibold leading-snug group-hover:underline sm:text-lg">{movie.title}</h2>
+          <ArrowUpRight aria-hidden="true" className="mt-0.5 hidden size-4 shrink-0 text-primary sm:block motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5" />
+        </div>
         <p className="break-words text-sm text-muted-foreground">
           {[movie.genres.map((genre) => genre.name).join(', '), `${movie.durationMinutes} phút`].filter(Boolean).join(' · ')}
         </p>

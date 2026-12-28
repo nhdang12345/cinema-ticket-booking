@@ -97,6 +97,14 @@ export function AuthProvider({ children }) {
     clearSession();
   }, [authenticatedRequest, clearSession]);
 
+  const resetPassword = useCallback(async ({ token, newPassword }) => {
+    await authRequest(`${AUTH_PREFIX}/reset-password`, {
+      body: { token, newPassword },
+    });
+    await inflightRefreshPromise;
+    clearSession();
+  }, [clearSession]);
+
   const logout = useCallback(async () => {
     try {
       await authRequest(`${AUTH_PREFIX}/logout`, { method: 'POST' });
@@ -142,12 +150,32 @@ export function AuthProvider({ children }) {
       login,
       register,
       getProfile,
+      resetPassword,
       changePassword,
       refresh,
       logout,
       logoutAll,
     }),
-    [session, isInitializing, setSession, clearSession, login, register, getProfile, changePassword, refresh, logout, logoutAll],
+const value = useMemo(
+    () => ({
+      user: session?.user ?? null,
+      isAuthenticated: Boolean(session),
+      isInitializing,
+      setSession,
+      clearSession,
+      login,
+      register,
+      getProfile,
+      resetPassword,
+      changePassword,
+      refresh,
+      logout,
+      logoutAll,
+    }),
+    [session, isInitializing, setSession, clearSession, login, register, getProfile, resetPassword, changePassword, refresh, logout, logoutAll],
+  );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

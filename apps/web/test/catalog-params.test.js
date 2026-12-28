@@ -1,6 +1,6 @@
-import { URL, URLSearchParams } from 'node:url';
+import { URLSearchParams } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { groupShowtimes, movieShowtimesUrl, readCatalogParams, vietnamDate } from '@/features/catalog/params.js';
+import { catalogSearch, groupShowtimes, readCatalogParams, vietnamDate } from '@/features/catalog/params.js';
 
 const movieId = '11111111-1111-4111-8111-111111111111';
 const cinemaId = '22222222-2222-4222-8222-222222222222';
@@ -35,9 +35,9 @@ describe('catalog URL contract', () => {
     expect(parse(`movieId=${movieId}&sort=startsAt:desc`, 'showtimes').query.movieId).toBe(movieId);
   });
 
-  it('transfers only compatible schedule filters when selecting a movie', () => {
-    const url = new URL(movieShowtimesUrl(movieId, { cinemaId, date: '2026-12-20', q: 'Trăng', genreId: movieId, page: 5, sort: 'title:asc' }), 'http://localhost');
-    expect(Object.fromEntries(url.searchParams)).toEqual({ cinemaId, date: '2026-12-20', movieId });
+  it('serializes the selected movie ID without sending the suggestion text', () => {
+    const params = catalogSearch({ movieId, cinemaId, date: '2026-12-20', q: 'Trăng', genreId: movieId }, 'showtimes');
+    expect(Object.fromEntries(params)).toEqual({ cinemaId, date: '2026-12-20', movieId });
   });
 
   it('groups showtimes by Vietnam date and cinema across UTC midnight boundaries', () => {
