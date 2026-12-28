@@ -37,7 +37,7 @@ B3–B7 và cấu hình proxy `/api` đã merge vào `develop`. Các route quả
 | OpenAPI B3/B4/B5 | Đã ghép fragment vào Swagger chung | TV2 cung cấp schema/fragment, TV3 tích hợp D1 |
 | Booking, trạng thái ghế và báo cáo dùng dữ liệu TV2 | D5 giữ ghế đã merge, D6–D7 đang tích hợp | TV3 phụ trách booking, TV4 phụ trách báo cáo |
 | B8: trang chủ, tìm kiếm và lịch chiếu khách hàng | Có trang chủ, tìm kiếm/lọc phim, lịch chung theo rạp/ngày và bộ chọn suất riêng theo phim | TV2 cung cấp [catalog](../../apps/web/src/features/catalog/README.md) và `/movies/:id/book`. Route đích `/booking/:showtimeId` thuộc D8 của TV3 |
-| B9: chi tiết phim SSR | Đã có trang chi tiết CSR phục vụ liên kết phim sắp chiếu; SSR và số đo CSR–SSR còn chờ | TV2 thực hiện SSR/đo đạc ở B9 |
+| B9: chi tiết phim SSR | SSR khi mở trực tiếp trang chi tiết, có số đo CSR và SSR trên bản build local | TV2 cung cấp [kết quả và cách tái lập phép đo](b9-ssr.md) |
 | B10: frontend quản trị TV2 | Chờ triển khai màn hình | TV2 dùng khung frontend TV4 và route guard của TV1 |
 
 Chi tiết người cung cấp, người tích hợp và điều kiện sẵn sàng nằm trong [mục Phối hợp](api.md#phối-hợp). Cập nhật các trạng thái này khi triển khai hoặc tích hợp xong task; kiểm tra lại code ở nhánh đang làm trước khi sử dụng.

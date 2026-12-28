@@ -2,6 +2,7 @@ import RequireAuth from './features/auth/RequireAuth.jsx';
 import CustomerLayout from './layouts/CustomerLayout.jsx';
 import AdminLayout from './layouts/AdminLayout.jsx';
 import ErrorPage from './pages/ErrorPage.jsx';
+import { movieDetailPath } from './features/catalog/movie-ssr.js';
 
 // Mỗi trang được tách thành một bundle riêng (lazy) theo yêu cầu hiệu năng mục 3.3.
 const page = (importer, loadLoader) => async () => {
@@ -9,6 +10,7 @@ const page = (importer, loadLoader) => async () => {
   return { Component, ...(loader && { loader }) };
 };
 const catalogLoaders = () => import('./features/catalog/loaders.js');
+const movieDetailRoute = { path: movieDetailPath, lazy: page(() => import('./pages/movies/MovieDetailPage.jsx')) };
 const routeLoading = <p role="status" className="p-6 text-muted-foreground">Đang mở trang…</p>;
 
 export const routes = [
@@ -31,7 +33,7 @@ export const routes = [
         ],
       },
       { path: 'movies', lazy: page(() => import('./pages/movies/MovieListPage.jsx'), async () => (await catalogLoaders()).movieListLoader) },
-      { path: 'movies/:id', lazy: page(() => import('./pages/movies/MovieDetailPage.jsx')) },
+      movieDetailRoute,
       { path: 'movies/:id/book', lazy: page(() => import('./pages/movies/MovieBookingPage.jsx')) },
       { path: 'showtimes', lazy: page(() => import('./pages/showtimes/ShowtimesPage.jsx'), async () => (await catalogLoaders()).showtimesLoader) },
       { path: 'booking/payment-result', lazy: page(() => import('./pages/booking/PaymentResultPage.jsx')) },
@@ -74,4 +76,11 @@ export const routes = [
       },
     ],
   },
-];
+];
+export async function loadMovieDetailRoutes() {
+  const { lazy, ...route } = movieDetailRoute;
+  const loaded = { ...route, ...await lazy() };
+  return routes.map((parent) => parent.path === '/'
+    ? { ...parent, children: parent.children.map((child) => child === movieDetailRoute ? loaded : child) }
+    : parent);
+}

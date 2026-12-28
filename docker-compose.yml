@@ -101,6 +101,20 @@ services:
       mailpit:
         condition: service_started
 
+  web-ssr:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: ssr
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api}
+    restart: unless-stopped
+    environment:
+      MOVIE_API_ORIGIN: http://api:4000
+    depends_on:
+      api:
+        condition: service_healthy
+
   web:
     build:
       context: .
@@ -113,6 +127,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
+      web-ssr:
+        condition: service_started
 
 volumes:
   db-data:
