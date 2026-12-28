@@ -156,26 +156,7 @@ export function AuthProvider({ children }) {
       logout,
       logoutAll,
     }),
-const value = useMemo(
-    () => ({
-      user: session?.user ?? null,
-      isAuthenticated: Boolean(session),
-      isInitializing,
-      setSession,
-      clearSession,
-      login,
-      register,
-      getProfile,
-      resetPassword,
-      changePassword,
-      refresh,
-      logout,
-      logoutAll,
-    }),
     [session, isInitializing, setSession, clearSession, login, register, getProfile, resetPassword, changePassword, refresh, logout, logoutAll],
-  );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
