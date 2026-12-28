@@ -24,6 +24,19 @@ export async function renderEmail({ template, data }, notificationId, { inlineIm
     };
   }
 
+  if (template === 'password_reset') {
+    const { fullName, resetUrl } = data;
+    const subject = 'Đặt lại mật khẩu Cinema';
+    const note = 'Nếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.';
+    return {
+      subject,
+      text: `Xin chào ${fullName},\n\nĐặt lại mật khẩu tại ${resetUrl}\n\n${note}\n`,
+      html: `<p>Xin chào ${escapeHtml(fullName)},</p>`
+        + `<p><a href="${escapeHtml(resetUrl)}">Đặt lại mật khẩu</a></p>`
+        + `<p>${note}</p>`,
+    };
+  }
+
   const { bookingCode, showtime, tickets } = data;
   const startsAt = showtimeFormat.format(new Date(showtime.startsAt));
   const attachments = await Promise.all(tickets.map(async ({ seatLabel, qrToken }, index) => ({

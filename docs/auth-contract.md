@@ -84,3 +84,9 @@ Thời hạn mặc định của access token là **900 giây (15 phút) kể t�
 - Hai service dùng cùng `NOTIFICATION_API_KEY`. API gửi khóa trong header `X-Service-Api-Key` và gửi `Idempotency-Key: verify-email:<verificationId>`, trong đó `verificationId` là ID của bản ghi xác thực.
 - API đăng ký trả `emailSent: true` khi D2 trả `202` với `data.status` là `queued` hoặc `sent`. Khi D2 tiếp nhận vào hàng đợi, worker xử lý việc chuyển thư sang SMTP.
 - Production cần khai báo `WEB_BASE_URL` là origin của frontend và `NOTIFICATION_SERVICE_URL` là origin của Notification Service.
+
+## 6. Quên và đặt lại mật khẩu
+
+- Web gửi email qua `POST /api/auth/forgot-password`. API trả cùng thông báo và mã 202 cho mọi email hợp lệ. Chỉ tài khoản đã xác thực email và đang mở mới nhận liên kết. API giới hạn theo IP và theo tài khoản.
+- Link dùng fragment `/reset-password#token=...`, có hạn 30 phút. Web xóa fragment sau khi đọc. API lưu hash token trong bảng `password_resets`. Notification dùng mẫu `password_reset` với scope `email:password-reset`.
+- `POST /api/auth/reset-password` đổi mật khẩu, đánh dấu token đã dùng, vô hiệu hóa các link còn lại và thu hồi refresh token trong cùng transaction. Sau đó người dùng đăng nhập lại bằng mật khẩu mới.

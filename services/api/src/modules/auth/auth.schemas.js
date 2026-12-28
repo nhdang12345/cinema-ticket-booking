@@ -76,6 +76,15 @@ export const resendVerificationSchema = z.object({
     .email('Email không hợp lệ'),
 });
 
+export const forgotPasswordSchema = z.strictObject({
+  email: registerSchema.shape.email,
+});
+
+export const resetPasswordSchema = z.strictObject({
+  token: z.string().regex(/^[A-Za-z0-9_-]{43}$/, 'Liên kết đặt lại mật khẩu không hợp lệ'),
+  newPassword: newPasswordSchema.describe('Tối thiểu 8 ký tự, tối đa 72 byte UTF-8.'),
+});
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại').max(128),
   newPassword: newPasswordSchema,

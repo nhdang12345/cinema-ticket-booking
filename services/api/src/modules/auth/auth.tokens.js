@@ -44,3 +44,7 @@ export const EMAIL_VERIFICATION_BYTES = 32;
 export function generateVerificationToken() {
   return randomBytes(EMAIL_VERIFICATION_BYTES).toString('base64url');
 }
+
+export function generatePasswordResetToken() {
+  return randomBytes(32).toString('base64url');
+}

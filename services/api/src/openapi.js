@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { API_BASE_PATH } from './api-path.js';
+import { buildPasswordResetOpenApi } from './modules/auth/password-reset-openapi.js';
 import { buildBookingManageOpenApi } from './modules/bookings/manage-openapi.js';
 import { buildBookingOpenApi } from './modules/bookings/openapi.js';
 import { buildCatalogOpenApi } from './modules/catalog/openapi.js';
@@ -22,6 +23,7 @@ export function buildApiOpenApi() {
     buildBookingOpenApi(),
     buildBookingManageOpenApi(),
     buildPaymentWebhookOpenApi(),
+    buildPasswordResetOpenApi(),
     buildReportOpenApi(),
     authOpenApi,
   ];
