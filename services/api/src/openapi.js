@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { API_BASE_PATH } from './api-path.js';
 import { buildBookingManageOpenApi } from './modules/bookings/manage-openapi.js';
 import { buildBookingOpenApi } from './modules/bookings/openapi.js';
@@ -7,6 +8,10 @@ import { buildHoldOpenApi } from './modules/holds/openapi.js';
 import { buildPaymentWebhookOpenApi } from './modules/payments/openapi.js';
 import { buildReportOpenApi } from './modules/reports/openapi.js';
 import { buildShowtimeOpenApi } from './modules/showtimes/openapi.js';
+
+const authOpenApi = JSON.parse(
+  readFileSync(new URL('./modules/auth/openapi-auth.generated.json', import.meta.url), 'utf8'),
+);
 
 export function buildApiOpenApi() {
   const fragments = [
@@ -18,6 +23,7 @@ export function buildApiOpenApi() {
     buildBookingManageOpenApi(),
     buildPaymentWebhookOpenApi(),
     buildReportOpenApi(),
+    authOpenApi,
   ];
   const paths = {};
 
@@ -33,6 +39,10 @@ export function buildApiOpenApi() {
     }
   }
 
+  const baseComponents = fragments[0].components;
+  const authComponents = authOpenApi.components;
+  const tags = fragments.flatMap((fragment) => fragment.tags);
+
   return {
     openapi: '3.1.0',
     info: {
@@ -43,9 +53,13 @@ export function buildApiOpenApi() {
         + 'Khi vượt hạn mức request, API trả 429 RATE_LIMITED trước khi đọc JSON.',
     },
     servers: [{ url: API_BASE_PATH }],
-    tags: fragments.flatMap(({ tags }) => tags),
+    tags: tags.filter(({ name }, index) => tags.findIndex((tag) => tag.name === name) === index),
     paths,
-    // Fragments share the same bearer scheme and API error response.
-    components: fragments[0].components,
+    components: {
+      ...baseComponents,
+      parameters: { ...baseComponents.parameters, ...authComponents.parameters },
+      responses: { ...baseComponents.responses, ...authComponents.responses },
+      schemas: { ...baseComponents.schemas, ...authComponents.schemas },
+    },
   };
 }
