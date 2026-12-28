@@ -40,13 +40,16 @@ export const test = base.extend({
   },
 });
 
-/** Dời suất chiếu tới 30 phút nữa để vào giờ soát vé. */
-export function startSoon(showtimeId) {
+/** Dời giờ chiếu tới `minutes` phút tính từ bây giờ (số âm là đã qua), giữ nguyên thời lượng. */
+export function moveShowtime(showtimeId, minutes) {
   return withDb((db) => db('showtimes').where({ id: showtimeId }).update({
-    starts_at: db.raw("now() + interval '30 minutes'"),
-    ends_at: db.raw("now() + interval '30 minutes' + (ends_at - starts_at)"),
+    starts_at: db.raw("now() + (? * interval '1 minute')", [minutes]),
+    ends_at: db.raw("now() + (? * interval '1 minute') + (ends_at - starts_at)", [minutes]),
   }));
 }
+
+/** Dời suất chiếu tới 30 phút nữa để vào giờ soát vé. */
+export const startSoon = (showtimeId) => moveShowtime(showtimeId, 30);
 
 /** API không trả token QR, nên tính lại từ ID vé như service api. Không in giá trị này ra. */
 export async function ticketToken(bookingId, seatLabel) {
