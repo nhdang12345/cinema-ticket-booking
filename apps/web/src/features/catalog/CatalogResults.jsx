@@ -2,11 +2,15 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { ArrowUpRight, Film } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
 import { formatDate } from '@/lib/format.js';
 import { moviePhase } from './browse.js';
 
-export function CatalogResults({ query, emptyText, emptyHelp = 'Thử đổi ngày, rạp hoặc bớt bộ lọc để xem thêm kết quả.', onReset, children }) {
+export function CatalogResults({ query, emptyText, emptyHelp = 'Thử đổi ngày, rạp hoặc bớt bộ lọc để xem thêm kết quả.', onReset, skeleton, children }) {
   if (query.isPending) {
+    if (skeleton) {
+      return <div><p role="status" className="sr-only">Đang tải kết quả…</p>{skeleton}</div>;
+    }
     return <p role="status" className="py-12 text-center text-muted-foreground">Đang tải kết quả…</p>;
   }
   const error = query.isError && (
@@ -48,14 +52,15 @@ export function Pagination({ pagination, onPage }) {
   );
 }
 
-export function MoviePoster({ movie }) {
+export function MoviePoster({ movie, priority = false }) {
   const [failed, setFailed] = useState(false);
   return (
     <div className="relative flex aspect-[2/3] items-center justify-center overflow-hidden rounded-lg bg-linear-to-br from-accent to-muted">
       <Film aria-hidden={!failed} role={failed ? 'img' : undefined}
         aria-label={failed ? `Chưa có poster ${movie.title}` : undefined} className="size-8 max-w-[35%] text-accent-foreground/70" />
       {!failed && (
-        <img src={movie.posterUrl} alt={`Poster ${movie.title}`} width="400" height="600" loading="lazy"
+        <img src={movie.posterUrl} alt={`Poster ${movie.title}`} width="400" height="600"
+          loading={priority ? 'eager' : 'lazy'} fetchPriority={priority ? 'high' : undefined}
           className="absolute inset-0 h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:group-hover:scale-[1.025]"
           onError={() => setFailed(true)} />
       )}
@@ -64,14 +69,15 @@ export function MoviePoster({ movie }) {
   );
 }
 
-export function MovieGrid({ movies, headingLevel = 'h2' }) {
+// priorityFirst: poster đầu tiên của lưới là phần tử LCP của trang chủ nên tải ngay, không lazy.
+export function MovieGrid({ movies, headingLevel = 'h2', priorityFirst = false }) {
   const Heading = headingLevel;
   return (
     <ul className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
-      {movies.map((movie) => (
+      {movies.map((movie, index) => (
         <li key={movie.id} className="min-w-0">
           <Link to={`/movies/${movie.id}`} className="group block h-full rounded-xl border bg-card p-2.5 outline-none transition-colors hover:border-primary/55 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 sm:p-3">
-            <MoviePoster movie={movie} />
+            <MoviePoster movie={movie} priority={priorityFirst && index === 0} />
             <Heading title={movie.title} className="mt-3 truncate font-semibold leading-snug group-hover:underline group-hover:underline-offset-4">{movie.title}</Heading>
             <p title={movie.genres.map((genre) => genre.name).join(', ')} className="mt-1 truncate text-sm text-muted-foreground">{movie.genres.map((genre) => genre.name).join(', ')} · {movie.durationMinutes} phút</p>
             {moviePhase(movie) === 'upcoming' && <p className="mt-1 text-sm text-muted-foreground">Khởi chiếu <time dateTime={movie.releaseDate}>{formatDate(movie.releaseDate).slice(0, 5)}</time></p>}
@@ -82,6 +88,22 @@ export function MovieGrid({ movies, headingLevel = 'h2' }) {
         </li>
       ))}
     </ul>
+  );
+}
+
+// Giữ đúng kích thước của MovieGrid để trang không bị nhảy bố cục khi dữ liệu về.
+export function MovieGridSkeleton({ count = 4 }) {
+  return (
+    <div aria-hidden="true" className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+      {Array.from({ length: count }, (_, index) => (
+        <div key={index} className="rounded-xl border bg-card p-2.5 sm:p-3">
+          <Skeleton className="aspect-[2/3] rounded-lg" />
+          <Skeleton className="mt-3 h-[1.375rem]" />
+          <Skeleton className="mt-1 h-5 w-2/3" />
+          <Skeleton className="mt-2 h-7 w-1/2" />
+        </div>
+      ))}
+    </div>
   );
 }
 
