@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { API_BASE_PATH } from './api-path.js';
 import { buildPasswordResetOpenApi } from './modules/auth/password-reset-openapi.js';
+import { buildAuthSessionOpenApi } from './modules/auth/session-openapi.js';
 import { buildBookingManageOpenApi } from './modules/bookings/manage-openapi.js';
 import { buildBookingOpenApi } from './modules/bookings/openapi.js';
 import { buildCatalogOpenApi } from './modules/catalog/openapi.js';
@@ -15,6 +16,7 @@ const authOpenApi = JSON.parse(
 );
 
 export function buildApiOpenApi() {
+  const authSessionOpenApi = buildAuthSessionOpenApi();
   const fragments = [
     buildCinemaOpenApi(),
     buildCatalogOpenApi(),
@@ -25,6 +27,7 @@ export function buildApiOpenApi() {
     buildPaymentWebhookOpenApi(),
     buildPasswordResetOpenApi(),
     buildReportOpenApi(),
+    authSessionOpenApi,
     authOpenApi,
   ];
   const paths = {};
@@ -43,7 +46,7 @@ export function buildApiOpenApi() {
 
   const baseComponents = fragments[0].components;
   const authComponents = authOpenApi.components;
-  const tags = fragments.flatMap((fragment) => fragment.tags);
+  const tags = fragments.flatMap((fragment) => fragment.tags ?? []);
 
   return {
     openapi: '3.1.0',
@@ -59,6 +62,7 @@ export function buildApiOpenApi() {
     paths,
     components: {
       ...baseComponents,
+      securitySchemes: { ...baseComponents.securitySchemes, ...authSessionOpenApi.components.securitySchemes },
       parameters: { ...baseComponents.parameters, ...authComponents.parameters },
       responses: { ...baseComponents.responses, ...authComponents.responses },
       schemas: { ...baseComponents.schemas, ...authComponents.schemas },

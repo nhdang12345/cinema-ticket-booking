@@ -16,6 +16,7 @@ export function buildPasswordResetOpenApi() {
         post: {
           operationId: 'requestPasswordReset',
           tags: ['Auth'],
+          security: [],
           summary: 'Yêu cầu liên kết đặt lại mật khẩu',
           requestBody: { required: true, content: json(forgotPasswordSchema) },
           responses: {
@@ -32,6 +33,7 @@ export function buildPasswordResetOpenApi() {
         post: {
           operationId: 'resetPassword',
           tags: ['Auth'],
+          security: [],
           summary: 'Đặt lại mật khẩu bằng liên kết dùng một lần',
           parameters: [{
             name: 'Origin',
