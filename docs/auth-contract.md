@@ -73,7 +73,7 @@ Thời hạn mặc định của access token là **900 giây (15 phút) kể t�
 
 ## 4. Cookie và Proxy khi deploy
 
-- Trong `services/api/src/app.js`, `app.set('trust proxy', config.TRUST_PROXY)` được bật (mặc định `1` cho Render/Vercel) để `express-rate-limit` và `pino-http` lấy đúng IP thật qua `X-Forwarded-For`.
+- Trong `services/api/src/app.js`, `app.set('trust proxy', config.TRUST_PROXY)` được bật (mặc định `1`; production trên Render đặt `4` vì request đi qua Vercel, Cloudflare, load balancer và proxy trong container của Render) để `express-rate-limit` và `pino-http` lấy đúng IP thật qua `X-Forwarded-For`.
 - Khi deploy HTTPS (production):
   - `COOKIE_SECURE=true` (mặc định tự bật khi `NODE_ENV=production`).
   - Nếu SPA và API khác domain (cross-site), cân nhắc proxy `/api/*` qua cùng domain ở Vercel/Nginx để giữ `SameSite=Strict` hoạt động ổn định.

@@ -56,9 +56,10 @@ services:
         value: cinema-web
       - key: CORS_ORIGINS
         value: https://cinema-ticket-booking-two.vercel.app
-        # Request đi qua 2 proxy (Vercel → Render) trước khi tới Express
+        # Request đi qua 4 proxy (Vercel → Cloudflare → load balancer Render → proxy
+        # trong container) trước khi tới Express, đếm theo X-Forwarded-For trong log
       - key: TRUST_PROXY
-        value: "2"
+        value: "4"
       - key: WEB_BASE_URL
         value: https://cinema-ticket-booking-two.vercel.app
       - key: NOTIFICATION_SERVICE_URL

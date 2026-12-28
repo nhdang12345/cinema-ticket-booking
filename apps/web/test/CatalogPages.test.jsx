@@ -23,6 +23,20 @@ describe('movie browsing layout', () => {
     expect(screen.queryByText('T16')).not.toBeInTheDocument();
   });
 
+  it('reserves the home page layout while movies are loading', async () => {
+    let resolve;
+    environment.handler = (path, query) => path === '/movies' ? new Promise((done) => { resolve = done; }) : environment.defaultHandler(path, query);
+    renderPage('/');
+    const current = screen.getByRole('region', { name: 'Phim đang chiếu' });
+    expect(within(current).getByText('Đang tải kết quả…')).toHaveClass('sr-only');
+    expect(current.querySelectorAll('[data-slot="skeleton"]').length).toBeGreaterThan(0);
+
+    await act(async () => resolve(response(list([movie, { ...movie, id: otherCinema.id, title: 'Phim Thứ Hai' }]))));
+    expect(await within(current).findByAltText('Poster Phim Thứ Hai')).toHaveAttribute('loading', 'eager');
+    expect(within(current).getByAltText('Poster Đêm Trăng')).toHaveAttribute('loading', 'lazy');
+    expect(current.querySelector('[data-slot="skeleton"]')).toBeNull();
+  });
+
   it('restores URL filters, applies toolbar choices and never forwards the UI view to the API', async () => {
     const user = userEvent.setup();
     renderPage(`/movies?q=Trăng&genreId=${genreId}&page=2&sort=title:asc&view=now`);
