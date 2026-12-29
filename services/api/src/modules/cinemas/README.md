@@ -32,4 +32,4 @@ Middleware TV1 xác minh bearer token trên `/api/admin/*` và cung cấp `req.a
 
 Từ gốc repo, chạy `npm.cmd test -w services/api`, `npm.cmd run test:db -w services/api` và `npm.cmd run openapi:check:b3 -w services/api`. Test DB tạo schema tạm riêng trong `cinema_test`, kiểm tra HTTP bằng Supertest, phạm vi manager qua fixture, rollback, FK, trạng thái lịch và cạnh tranh khóa phòng.
 
-Sau khi sửa schema, chạy `npm.cmd run openapi:generate:b3 -w services/api` và commit đặc tả cùng thay đổi API. `buildCinemaOpenApi()` cung cấp fragment để TV3 tích hợp D1; chưa có Swagger UI chung.
+Sau khi sửa schema, chạy `npm.cmd run openapi:generate:b3 -w services/api` và commit đặc tả cùng thay đổi API. `buildCinemaOpenApi()` cung cấp fragment cho đặc tả chung tại `/api/docs/`.
