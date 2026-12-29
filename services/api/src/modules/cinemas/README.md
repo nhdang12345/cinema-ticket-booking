@@ -18,7 +18,7 @@ Các path dưới đây tương đối với base `/api`: `/cinemas` có URL đ�
 
 [Hợp đồng](../../../../../docs/tv2/api.md) · [OpenAPI sinh từ Zod](../../../../../docs/tv2/openapi-b3.json)
 
-TV1 gắn middleware xác thực trước `createCinemaRouter({ db })`, cung cấp `req.auth = { userId, role, cinemaId }` đã xác minh. Router kiểm tra vai trò và service giới hạn truy vấn phòng theo `cinemaId` của manager. Khi chưa tích hợp A6, server trả 401 cho mọi route quản trị, kể cả gửi bearer token. Chỉ fixture test mới gắn `req.auth`; không có auth giả trong server.
+Middleware TV1 xác minh bearer token trên `/api/admin/*` và cung cấp `req.auth = { userId, role, cinemaId }`. Router kiểm tra vai trò và service giới hạn truy vấn phòng theo `cinemaId` của manager. Thiếu hoặc sai token nhận 401.
 
 ## Ràng buộc
 
@@ -30,6 +30,6 @@ TV1 gắn middleware xác thực trước `createCinemaRouter({ db })`, cung c�
 
 ## Kiểm tra
 
-Từ gốc repo, chạy `npm.cmd test -w services/api`, `npm.cmd run test:db -w services/api` và `npm.cmd run openapi:check:b3 -w services/api`. Test DB tạo schema tạm riêng trong `cinema_test`, kiểm tra HTTP thật bằng Supertest, scope manager, rollback, FK, trạng thái lịch và cạnh tranh khóa phòng. Auth fixture kiểm tra phân quyền B3; chưa kiểm chứng JWT của TV1.
+Từ gốc repo, chạy `npm.cmd test -w services/api`, `npm.cmd run test:db -w services/api` và `npm.cmd run openapi:check:b3 -w services/api`. Test DB tạo schema tạm riêng trong `cinema_test`, kiểm tra HTTP bằng Supertest, phạm vi manager qua fixture, rollback, FK, trạng thái lịch và cạnh tranh khóa phòng.
 
-Sau khi sửa schema, chạy `npm.cmd run openapi:generate:b3 -w services/api` và commit đặc tả cùng thay đổi API. `buildCinemaOpenApi()` cung cấp fragment để TV3 tích hợp D1; chưa có Swagger UI chung.
+Sau khi sửa schema, chạy `npm.cmd run openapi:generate:b3 -w services/api` và commit đặc tả cùng thay đổi API. `buildCinemaOpenApi()` cung cấp fragment cho đặc tả chung tại `/api/docs/`.

@@ -115,9 +115,9 @@ Health trả 200 khi service/DB tương ứng sẵn sàng. Hai URL phim trả 20
 
 SPA tiếp tục gọi `api.get('/movies')` với base `/api`, không gọi `api.get('/api/movies')`. Trong Network của trình duyệt, request phải dùng origin web và path `/api/movies`, không có `/api/api` hoặc gọi thẳng cổng 4000. URL trực tiếp cũ `http://localhost:4000/movies` phải trả 404. GET `http://localhost:4000/api/admin/movies` không token trả 401. PowerShell báo lỗi HTTP với các trường hợp 404/401 dự kiến này.
 
-Health check giữ URL đầy đủ `/health`, `/health/ready` trên service, ngoài prefix `/api`; proxy SPA hiện chỉ chuyển tiếp `/api/*`. Các path rút gọn như `/movies` hoặc `/showtimes` trong phần mô tả bên dưới tương đối với base `/api`. Tích hợp auth/refresh token của TV1 còn chờ; kiểm tra proxy không chứng minh phiên đăng nhập được khôi phục khi F5.
+Health check dùng `/health` và `/health/ready` trực tiếp trên service. Proxy SPA chuyển tiếp `/api/*`, gồm API nghiệp vụ và auth của TV1. Khôi phục phiên sau khi tải lại trang sử dụng refresh cookie hợp lệ qua `/api/auth/refresh`.
 
-Fragment OpenAPI B3/B4/B5 trên develop còn `servers.url: "/"`; [PR D1 #29](https://github.com/nhdang12345/cinema-ticket-booking/pull/29) đang chuẩn bị base `/api` và Swagger UI. Các lệnh `openapi:check:*` chỉ xác minh snapshot khớp generator hiện tại, không tự chứng minh base đã khớp server. Dùng URL `/api/...` khi kiểm tra API đang chạy.
+Các fragment OpenAPI B3/B4/B5 được ghép vào `/api/openapi.json` với base `/api`; Swagger UI ở `/api/docs/`. Lệnh `openapi:check:*` xác minh snapshot khớp schema Zod.
 
 ## Kiểm tra API B3
 
@@ -128,7 +128,7 @@ npm.cmd run openapi:check:b3 -w services/api
 Invoke-RestMethod http://localhost:4000/api/cinemas
 ```
 
-Chạy API ở terminal riêng như hướng dẫn trên trước khi gọi HTTP. API public đọc rạp active đã seed. Test B3 dùng schema tạm riêng trong `cinema_test`, tự migrate và dọn sau khi chạy; không đổi dữ liệu dev. Test tích hợp gắn auth fixture để kiểm tra admin/manager. Server thật cần middleware A6 của TV1 và hiện trả 401 cho route quản trị nếu thiếu `req.auth` đã xác minh.
+Chạy API ở terminal riêng như hướng dẫn trên trước khi gọi HTTP. API public đọc rạp active đã seed. Test B3 dùng schema tạm riêng trong `cinema_test`, tự migrate và dọn sau khi chạy. Test module dùng fixture kiểm tra quyền admin/manager. Server xác thực bearer token bằng middleware TV1 trước khi vào router quản trị.
 
 Khi đổi schema B3, chạy `npm.cmd run openapi:generate:b3 -w services/api` và kiểm tra diff `docs/tv2/openapi-b3.json`. CI kiểm tra đặc tả khớp schema. [README module](../../services/api/src/modules/cinemas/README.md)
 
@@ -141,7 +141,7 @@ npm.cmd run test:coverage -w services/api
 npm.cmd run openapi:check:b4 -w services/api
 ```
 
-B4 dùng bảng B1, không thêm migration hoặc reset dữ liệu dev. Test tạo schema tạm riêng trong `cinema_test`; có kiểm tra CRUD, FK, rollback, cạnh tranh khóa phim/combo và giữ snapshot giá suất. Auth fixture chỉ kiểm tra quyền B4, chưa kiểm chứng JWT của TV1.
+B4 dùng bảng B1. Test tạo schema tạm riêng trong `cinema_test` để kiểm tra quyền qua fixture, CRUD, FK, rollback, cạnh tranh khóa phim/combo và snapshot giá suất.
 
 Khi service đang chạy và catalog đã seed, đọc thử các endpoint public:
 
@@ -151,7 +151,7 @@ Invoke-RestMethod 'http://localhost:4000/api/movies?q=phim&pageSize=8'
 Invoke-RestMethod http://localhost:4000/api/combos
 ```
 
-Route quản trị B4 chỉ nhận admin qua `req.auth` đã xác minh, hiện trả 401 khi chưa tích hợp A6. Public phim nhận `q`/`genreId` và filter lịch B6. Helper combo/tính tiền B4 và helper kiểm tra suất B5 đã có phía TV2; caller booking còn chờ TV3.
+Route quản trị B4 chỉ nhận admin qua JWT đã xác minh. Danh sách phim public nhận `q`, `genreId` và filter lịch B6. Giữ ghế và đặt vé dùng helper kiểm tra suất B5. Đặt vé dùng thêm helper combo và tính tiền B4.
 
 Khi sửa schema B4, chạy `npm.cmd run openapi:generate:b4 -w services/api` và commit diff `docs/tv2/openapi-b4.json` cùng code. CI kiểm tra đồng bộ cả B3 và B4. [README catalog](../../services/api/src/modules/catalog/README.md)
 
@@ -176,7 +176,7 @@ Invoke-RestMethod "http://localhost:4000/api/showtimes/<showtime-id>"
 Invoke-RestMethod "http://localhost:4000/api/showtimes/<showtime-id>/seat-map"
 ```
 
-Draft hoặc tài nguyên inactive nhận 404. Route quản trị vẫn cần middleware TV1 gắn `req.auth` đã xác minh; fixture test không chứng minh JWT thật đã tích hợp. Job chuyển trạng thái chạy khi khởi động và mỗi 30 giây, dừng trước khi pool DB đóng. Helper `getBookableShowtime` đã có phía TV2, caller/chữ ký cần TV3 review và tích hợp. B6 đã bổ sung GET `/showtimes` và bộ lọc lịch; xem hướng dẫn bên dưới. [README suất chiếu](../../services/api/src/modules/showtimes/README.md)
+Draft hoặc tài nguyên inactive nhận 404 khi gọi API public. Route quản trị xác thực JWT và kiểm tra phạm vi rạp. Job chuyển trạng thái chạy khi khởi động và mỗi 30 giây, dừng trước khi pool DB đóng. [README suất chiếu](../../services/api/src/modules/showtimes/README.md)
 
 ## Kiểm tra tìm kiếm B6
 
@@ -206,6 +206,16 @@ Invoke-RestMethod 'http://localhost:4000/api/showtimes?date=2026-12-20&format=2D
 Kỳ vọng 200 với `{ data, pagination }`, có thể rỗng nếu không có suất phù hợp. `/showtimes?timeFrom=18:00` trả 400 vì thiếu date/timeTo; query lặp, sort lạ và ngày không hợp lệ cũng trả 400. Admin movies vẫn từ chối filter lịch, admin showtimes giữ scope và cần auth thật từ TV1.
 
 B6 cập nhật `openapi-b4.json` và `openapi-b5.json`, không tạo fragment riêng. TV3 D1 nhận hai generator/fragment cập nhật để ghép Swagger; B8/B10 dùng query/envelope hiện có. Đo EXPLAIN/index chuyên sâu thuộc B7; E2E nghiệp vụ khi frontend sẵn sàng thuộc B11.
+
+## Kiểm tra E2E luồng thiết lập
+
+Chuẩn bị stack Docker Compose với API và `DATABASE_URL_TEST` cùng trỏ tới `cinema_test` theo [hướng dẫn E2E](../../e2e/README.md). Global setup reset dữ liệu mẫu trên CSDL kiểm thử. Nếu dùng cổng riêng, đặt `E2E_BASE_URL` và `E2E_API_URL` trước khi chạy.
+
+```powershell
+npm.cmd run test:e2e -- e2e/flow1-setup.spec.js --project=desktop --project=mobile
+```
+
+Luồng đăng nhập admin, tạo rạp, phòng và sơ đồ ghế, thêm thể loại, phim, giá và combo, rồi kiểm tra suất nháp sau khi tải lại. Xem [README quản trị catalog](../../apps/web/src/features/admin-catalog/README.md) để biết quyền và ràng buộc từng trang.
 
 ## Đo hiệu năng B7
 

@@ -17,7 +17,7 @@ Các path dưới đây tương đối với base `/api`: `/showtimes` có URL �
 
 B6 đã có GET `/showtimes` public, nhận `movieId/cinemaId/date/format/timeFrom/timeTo`, chỉ trả `on_sale` chưa tới giờ với phim/phòng/rạp active. Filter phim theo suất và filter lịch nâng cao đã có code. Query lặp/field lạ, PATCH rỗng hoặc field do server tính trả 400. Input thời điểm có `Z` hoặc offset và được chuẩn hóa UTC mili giây trước khi lưu.
 
-TV1 cần gắn middleware xác minh JWT trước router, cung cấp `req.auth = { userId, role, cinemaId }`. Router từ chối thiếu auth bằng 401, sai role bằng 403. Manager đọc/thao tác ngoài rạp nhận 404. Khi chưa tích hợp A6, server thật vẫn trả 401 cho API quản trị. Fixture xác thực chỉ tồn tại trong test.
+Middleware TV1 xác minh JWT trên `/api/admin/*` và cung cấp `req.auth = { userId, role, cinemaId }`. Thiếu hoặc sai token nhận 401, sai vai trò nhận 403. Manager đọc hoặc thao tác ngoài rạp nhận 404.
 
 ## Tìm kiếm B6
 
@@ -46,7 +46,7 @@ const showtime = await getBookableShowtime({ showtimeId, trx });
 
 `trx` phải là transaction Knex do caller mở. Helper khóa chia sẻ riêng hàng suất đến khi caller commit/rollback; kiểm tra `on_sale`, tài nguyên active, chưa tới giờ chiếu và snapshot đủ giá cho các loại ghế trong phòng. Không tìm thấy trả 404; không thể đặt trả 409 `SHOWTIME_NOT_BOOKABLE`; thiếu giá trả 409 `PRICE_RULE_MISSING`.
 
-Helper lấy giờ PostgreSQL sau khi có khóa, không dùng thời điểm bắt đầu transaction hoặc giờ chụp trước khi chờ. `now` tùy chọn là callback `() => Date`, chỉ phục vụ kiểm thử và được gọi sau khi khóa. Không truyền một `Date` đã lấy sẵn. Chữ ký/DTO này đã có phía TV2, còn chờ TV3 review và tích hợp caller. Caller khóa suất trước hold/đơn; không lấy khóa phòng sau khóa suất. Nếu còn chờ khóa ghế/đơn lâu, TV3 phải kiểm tra lại thời hạn trước khi ghi quyết định.
+Helper đọc giờ PostgreSQL sau khi có khóa. `now` tùy chọn là callback `() => Date` chỉ phục vụ kiểm thử, được gọi sau khi khóa. D5 và D6 gọi helper trong transaction, khóa suất trước dữ liệu hold/đơn và kiểm tra lại thời hạn sau khi chờ các khóa tiếp theo.
 
 ## Job và shutdown
 
