@@ -4,6 +4,8 @@
 - [Hợp đồng API](api.md) và [JSON mẫu](api-examples.json)
 - [Chạy migration, seed và test](runbook.md)
 - [Đo truy vấn và kiểm chứng hiệu năng B7](performance.md)
+- [Catalog khách hàng B8](../../apps/web/src/features/catalog/README.md) · [Đo CSR và SSR B9](b9-ssr.md)
+- [Quản trị catalog B10](../../apps/web/src/features/admin-catalog/README.md) · [Kiểm thử E2E](../../e2e/README.md)
 - [Module rạp/phòng](../../services/api/src/modules/cinemas/README.md) · [OpenAPI B3](openapi-b3.json)
 - [Module catalog](../../services/api/src/modules/catalog/README.md) · [OpenAPI B4](openapi-b4.json)
 - [Module suất chiếu](../../services/api/src/modules/showtimes/README.md) · [OpenAPI B5](openapi-b5.json)
@@ -16,46 +18,19 @@ API nghiệp vụ B3–B6 dùng base `/api`. Đặt `VITE_API_URL=/api` trong `.
 
 Các bảng endpoint TV2 ghi path tương đối với base `/api`; khi gọi trực tiếp service, dùng URL như `http://localhost:4000/api/movies`. Health check giữ `/health` và `/health/ready` ngoài base này.
 
-B3–B7 và cấu hình proxy `/api` đã merge vào `develop`. Các route quản trị dùng JWT của TV1. Swagger UI dùng chung ở `/api/docs/`. [PR D1 #29](https://github.com/nhdang12345/cinema-ticket-booking/pull/29)
+Các route quản trị dùng JWT của TV1. Swagger UI tại `/api/docs/` đọc đặc tả hợp nhất ở `/api/openapi.json`. [Hợp đồng và phối hợp](api.md#phối-hợp)
 
-## Cách đọc và trạng thái
+## Trạng thái tích hợp
 
-Đọc `database.md` để hiểu dữ liệu và ràng buộc; `api.md` để biết request/response, query, quyền và điểm phối hợp; `runbook.md` để chạy hệ thống và kiểm tra. Khi tích hợp B3–B6, đọc thêm README module và OpenAPI ở trên; filter B6 nằm trong fragment B4/B5.
-
-- **Đề xuất:** hợp đồng hoặc thiết kế để trao đổi, chưa có triển khai tương ứng; không mặc định endpoint gọi được hoặc hàm import được.
-- **Đã triển khai:** có code trong nhánh đang đọc; vẫn phải xem điều kiện chạy và kết quả kiểm tra. Trạng thái này không khẳng định đã merge, deploy hoặc được các thành viên liên quan xác nhận.
-- **Chờ tích hợp:** phần đã chuẩn bị còn phụ thuộc vào thành viên/task khác. Có thể đồng thời là **đã triển khai** ở phía cung cấp.
-
-| Phần | Trạng thái B3–B7 | Phụ trách và bước tiếp theo |
-| --- | --- | --- |
-| C2, B1–B2: thiết kế, migration và seed catalog | Đã triển khai phần catalog; ERD ngoài catalog là đề xuất | TV2 duy trì catalog; TV1/TV3 xác nhận và triển khai bảng thuộc phần mình |
-| B3: rạp, phòng và sơ đồ ghế tĩnh | Đã merge, API quản trị dùng JWT | TV2 cung cấp module, TV1 cung cấp A6 |
-| B4: thể loại, phim, bảng giá, combo và hàm tính giá | Đã merge, API quản trị dùng JWT | TV2 cung cấp helper combo và tính tiền cho D6 |
-| B5: lập lịch, mở bán, chuyển trạng thái, chi tiết/sơ đồ public | Đã merge, D5 gọi helper kiểm tra suất | TV2 cung cấp API và `getBookableShowtime` |
-| B6: danh sách public và lọc phim/suất nâng cao | Đã merge, frontend B8 sử dụng | TV2 cung cấp API và schema bộ lọc |
-| B7: đo truy vấn, index, N+1 và timeout | Đã merge, có số đo trên hai quy mô | TV2 cung cấp [báo cáo và cách chạy lại](performance.md) |
-| OpenAPI B3/B4/B5 | Đã ghép fragment vào Swagger chung | TV2 cung cấp schema/fragment, TV3 tích hợp D1 |
-| Booking, trạng thái ghế và báo cáo dùng dữ liệu TV2 | D5 giữ ghế đã merge, D6–D7 đang tích hợp | TV3 phụ trách booking, TV4 phụ trách báo cáo |
-| B8: trang chủ, tìm kiếm và lịch chiếu khách hàng | Có trang chủ, tìm kiếm/lọc phim, lịch chung theo rạp/ngày và bộ chọn suất riêng theo phim | TV2 cung cấp [catalog](../../apps/web/src/features/catalog/README.md) và `/movies/:id/book`. Route đích `/booking/:showtimeId` thuộc D8 của TV3 |
-| B9: chi tiết phim SSR | SSR khi mở trực tiếp trang chi tiết, có số đo CSR và SSR trên bản build local | TV2 cung cấp [kết quả và cách tái lập phép đo](b9-ssr.md) |
-| B10: frontend quản trị TV2 | Chờ triển khai màn hình | TV2 dùng khung frontend TV4 và route guard của TV1 |
-
-Chi tiết người cung cấp, người tích hợp và điều kiện sẵn sàng nằm trong [mục Phối hợp](api.md#phối-hợp). Cập nhật các trạng thái này khi triển khai hoặc tích hợp xong task; kiểm tra lại code ở nhánh đang làm trước khi sử dụng.
-
-## Các mốc TV2
-
-| Mốc | Đầu ra |
+| Phần | Tích hợp hiện hành |
 | --- | --- |
-| M0 · C2 | ERD, schema và hợp đồng API đề xuất |
-| M1 · B1–B2 | Migration catalog, seed demo, kiểm thử PostgreSQL |
-| M2 · B3–B4 | CRUD rạp, phòng, ghế, phim, thể loại, giá và combo |
-| M3 · B5–B6 | Lập lịch, chống trùng, mở bán, chuyển trạng thái, tìm kiếm và phân trang |
-| M4 · B7/B11 | Đo truy vấn, hoàn thiện test và E2E luồng 1/5 |
-| B8 | Trang khách hàng đã có trong nhánh B8: trang chủ, tìm kiếm/lọc phim và lịch chiếu; chờ review/merge |
-| B9–B10 | Trang chia sẻ phim SSR và admin, thực hiện tiếp sau B8 |
+| C2, B1–B2 | ERD theo migration của cả ba CSDL; seed catalog với cấu hình demo và trình seed cho luồng đặt vé. |
+| B3–B4 | Rạp, phòng, sơ đồ, phim, thể loại, giá và combo dùng auth TV1; booking TV3 dùng helper combo và tính giá. |
+| B5–B6 | Lập lịch, mở bán, chuyển trạng thái, lọc và phân trang. D5 và D6 gọi helper kiểm tra suất; B8 dùng API tìm kiếm. |
+| B7 | Đo truy vấn, index, N+1 và timeout trên hai quy mô dữ liệu. [Số liệu và cách tái lập](performance.md) |
+| B8 | Trang chủ, tìm kiếm/lọc phim, lịch chiếu theo rạp/ngày và `/movies/:id/book` chuyển sang `/booking/:showtimeId` của TV3. |
+| B9 | SSR khi mở trực tiếp trang chi tiết phim. [Đối chiếu CSR và SSR](b9-ssr.md) |
+| B10 | Bốn trang admin quản trị rạp/phòng, phim, giá/combo và suất chiếu theo quyền của TV1 và khung giao diện TV4. |
+| B11 | Test catalog và suất chiếu ở Core, test catalog và admin ở frontend. E2E luồng 1 đi từ tạo rạp đến lưu suất chiếu nháp. E2E luồng 5 kiểm tra từ lập lịch, mở bán tới soát vé và kết thúc suất. [PR luồng 5](https://github.com/nhdang12345/cinema-ticket-booking/pull/85) |
 
-Backend dùng Node.js, Express, Knex/PostgreSQL và Zod. Mỗi module tách router, controller, service và truy cập dữ liệu theo nhu cầu. TV2 cung cấp schema cho generator OpenAPI của TV3. Frontend dùng API client và TanStack Query hiện có.
-
-Phạm vi demo dùng tìm chuỗi con, giá cố định, URL ảnh và polling ghế của TV3. Các phần mở rộng như WebSocket, upload ảnh, tìm kiếm riêng và khuyến mãi nằm ngoài phạm vi này.
-
-Mỗi endpoint chính cần test thành công và thất bại. B5 kiểm tra cạnh tranh khi lập lịch và quyền theo rạp. B7 báo cáo số đo truy vấn. Coverage toàn service lõi tối thiểu 60% theo đề bài.
+Đối chiếu trạng thái merge và triển khai theo commit hoặc bản đang chạy. Xem [runbook](runbook.md) để chạy lại kiểm thử và [hợp đồng API](api.md) để kiểm tra quyền, request và response.
