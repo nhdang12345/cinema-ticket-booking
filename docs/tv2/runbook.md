@@ -117,7 +117,7 @@ SPA tiếp tục gọi `api.get('/movies')` với base `/api`, không gọi `api
 
 Health check dùng `/health` và `/health/ready` trực tiếp trên service. Proxy SPA chuyển tiếp `/api/*`, gồm API nghiệp vụ và auth của TV1. Khôi phục phiên sau khi tải lại trang sử dụng refresh cookie hợp lệ qua `/api/auth/refresh`.
 
-Fragment OpenAPI B3/B4/B5 trên develop còn `servers.url: "/"`; [PR D1 #29](https://github.com/nhdang12345/cinema-ticket-booking/pull/29) đang chuẩn bị base `/api` và Swagger UI. Các lệnh `openapi:check:*` chỉ xác minh snapshot khớp generator hiện tại, không tự chứng minh base đã khớp server. Dùng URL `/api/...` khi kiểm tra API đang chạy.
+Các fragment OpenAPI B3/B4/B5 được ghép vào `/api/openapi.json` với base `/api`; Swagger UI ở `/api/docs/`. Lệnh `openapi:check:*` xác minh snapshot khớp schema Zod.
 
 ## Kiểm tra API B3
 
