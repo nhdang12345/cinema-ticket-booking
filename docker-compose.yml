@@ -1,7 +1,9 @@
 # Chạy toàn bộ hệ thống: cp .env.example .env && docker compose up --build
+# Xóa sạch dữ liệu để chạy lại từ đầu: docker compose down -v
 services:
   db:
     image: postgres:17-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -18,12 +20,16 @@ services:
 
   mailpit:
     image: axllent/mailpit:latest
+    restart: unless-stopped
     ports:
       - '8025:8025' # giao diện xem email
       - '1025:1025' # SMTP
 
   api:
-    build: ./services/api
+    build: 
+      context: .
+      dockerfile: services/api/Dockerfile
+    restart: unless-stopped
     environment:
       PORT: 4000
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/cinema_core
@@ -31,6 +37,23 @@ services:
       JWT_ISSUER: ${JWT_ISSUER}
       JWT_AUDIENCE: ${JWT_AUDIENCE}
       CORS_ORIGINS: ${CORS_ORIGINS}
+      NOTIFICATION_SERVICE_URL: http://notification:4002
+      NOTIFICATION_API_KEY: ${NOTIFICATION_API_KEY:-}
+      SERVICE_AUTH_PRIVATE_KEY: ${SERVICE_AUTH_PRIVATE_KEY:-}
+      PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET}
+      WEB_BASE_URL: ${WEB_BASE_URL:-http://localhost:8080}
+      REQUIRE_EMAIL_VERIFICATION: ${REQUIRE_EMAIL_VERIFICATION:-false}
+      SEAT_HOLD_MINUTES: ${SEAT_HOLD_MINUTES:-10}
+      SEAT_HOLD_MAX_ACTIVE_PER_USER: ${SEAT_HOLD_MAX_ACTIVE_PER_USER:-3}
+      SEAT_HOLD_MAX_ACTIVE_PER_IP: ${SEAT_HOLD_MAX_ACTIVE_PER_IP:-5}
+      SEAT_HOLD_RATE_LIMIT_WINDOW_MS: ${SEAT_HOLD_RATE_LIMIT_WINDOW_MS:-900000}
+      SEAT_HOLD_RATE_LIMIT_MAX: ${SEAT_HOLD_RATE_LIMIT_MAX:-30}
+      BOOKING_RATE_LIMIT_WINDOW_MS: ${BOOKING_RATE_LIMIT_WINDOW_MS:-900000}
+      BOOKING_LOOKUP_RATE_LIMIT_MAX: ${BOOKING_LOOKUP_RATE_LIMIT_MAX:-30}
+      BOOKING_CHECK_IN_RATE_LIMIT_MAX: ${BOOKING_CHECK_IN_RATE_LIMIT_MAX:-600}
+      PAYMENT_SERVICE_URL: http://payment:4001
+      PAYMENT_API_KEY: ${PAYMENT_API_KEY:-}
+      SEED_ON_START: ${SEED_ON_START:-true}
     ports:
       - '${API_PORT:-4000}:4000'
     depends_on:
@@ -38,12 +61,19 @@ services:
         condition: service_healthy
 
   payment:
-    build: ./services/payment
+    build: 
+      context: .
+      dockerfile: services/payment/Dockerfile
+    restart: unless-stopped
     environment:
       PORT: 4001
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/cinema_payment
+      PAYMENT_API_KEY: ${PAYMENT_API_KEY:-}
+      SERVICE_AUTH_PUBLIC_KEY: ${SERVICE_AUTH_PUBLIC_KEY:-}
+      PAYMENT_PUBLIC_URL: ${PAYMENT_PUBLIC_URL:-http://localhost:4001}
+      PAYMENT_RETURN_URL: ${PAYMENT_RETURN_URL:-http://localhost:8080/booking/payment-result}
       PAYMENT_WEBHOOK_SECRET: ${PAYMENT_WEBHOOK_SECRET}
-      CORE_WEBHOOK_URL: http://api:4000/payments/webhook
+      CORE_WEBHOOK_URL: http://api:4000/api/payments/webhook
     ports:
       - '${PAYMENT_PORT:-4001}:4001'
     depends_on:
@@ -51,30 +81,54 @@ services:
         condition: service_healthy
 
   notification:
-    build: ./services/notification
+    build: 
+      context: .
+      dockerfile: services/notification/Dockerfile
+    restart: unless-stopped
     environment:
       PORT: 4002
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/cinema_notification
+      NOTIFICATION_API_KEY: ${NOTIFICATION_API_KEY}
+      SERVICE_AUTH_PUBLIC_KEY: ${SERVICE_AUTH_PUBLIC_KEY:-}
       SMTP_HOST: mailpit
       SMTP_PORT: 1025
       MAIL_FROM: ${MAIL_FROM}
     ports:
-      - '${NOTIFICATION_PORT:-4002}:4002'
+      - '127.0.0.1:${NOTIFICATION_PORT:-4002}:4002'
     depends_on:
       db:
         condition: service_healthy
       mailpit:
         condition: service_started
 
+  web-ssr:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      target: ssr
+      args:
+        VITE_API_URL: ${VITE_API_URL:-/api}
+    restart: unless-stopped
+    environment:
+      MOVIE_API_ORIGIN: http://api:4000
+    depends_on:
+      api:
+        condition: service_healthy
+
   web:
     build:
-      context: ./apps/web
+      context: .
+      dockerfile: apps/web/Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL}
+        VITE_API_URL: ${VITE_API_URL:-/api}
+    restart: unless-stopped
     ports:
       - '8080:80'
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+      web-ssr:
+        condition: service_started
 
 volumes:
   db-data:

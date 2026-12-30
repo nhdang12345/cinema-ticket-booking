@@ -1,0 +1,16 @@
+{
+  "routes": [
+    {
+      "src": "/assets/(.*)",
+      "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
+      "continue": true
+    },
+    { "src": "/movies/([^/]+)/?", "dest": "/api/movie-page?movieId=$1" },
+    { "handle": "filesystem" },
+    { "src": "/api/(.*)", "dest": "https://cinema-api-ezfy.onrender.com/api/$1" },
+    { "src": "/(.*)", "dest": "/index.html" }
+  ],
+  "functions": {
+    "api/movie-page.js": { "includeFiles": "{dist/index.html,server/dist/**}" }
+  }
+}

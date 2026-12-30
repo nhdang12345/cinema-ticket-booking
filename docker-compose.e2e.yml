@@ -1,0 +1,14 @@
+# Chỉ dùng khi chạy E2E:
+#   docker compose -f docker-compose.yml -f docker-compose.e2e.yml up -d --build --wait
+# API dùng CSDL cinema_test để lệnh seed:reset có thể đưa dữ liệu về trạng thái ban đầu
+# (seed:reset chỉ chạy trên cinema_test, không bao giờ đụng tới cinema_core).
+services:
+  api:
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/cinema_test
+      # E2E cố tình đăng nhập sai và có thể chạy nhiều lượt liền nhau.
+      # Rate limit 429 đã có integration test riêng ở services/api.
+      AUTH_LOGIN_RATE_LIMIT_MAX: 100
+      # Mọi test chung một IP và có thể chạy lại, nên nới hạn mức theo IP.
+      SEAT_HOLD_RATE_LIMIT_MAX: 200
+      BOOKING_LOOKUP_RATE_LIMIT_MAX: 200

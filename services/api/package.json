@@ -8,23 +8,41 @@
     "dev": "node --watch --env-file=../../.env src/server.js",
     "start": "node src/server.js",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage",
+    "test:db": "vitest run --config vitest.db.config.js",
+    "test:coverage": "vitest run --config vitest.coverage.config.js --coverage",
+    "perf:catalog": "node scripts/benchmark-catalog.js",
     "migrate": "knex migrate:latest",
+    "migrate:status": "knex migrate:list",
     "migrate:rollback": "knex migrate:rollback",
-    "seed": "knex seed:run"
+    "seed": "knex seed:run",
+    "seed:reset": "node scripts/reset-catalog.js",
+    "seed:booking": "node scripts/seed-booking-demo.js",
+    "openapi:generate": "node scripts/generate-openapi.js",
+    "openapi:generate:b3": "node scripts/generate-cinemas-openapi.js",
+    "openapi:check:b3": "node scripts/generate-cinemas-openapi.js --check",
+    "openapi:generate:b4": "node scripts/generate-catalog-openapi.js",
+    "openapi:check:b4": "node scripts/generate-catalog-openapi.js --check",
+    "openapi:generate:b5": "node scripts/generate-showtimes-openapi.js",
+    "openapi:check:b5": "node scripts/generate-showtimes-openapi.js --check"
   },
   "dependencies": {
+    "bcrypt": "^6.0.0",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "cors": "^2.8.6",
     "express": "^5.1.0",
+    "express-rate-limit": "^8.7.5",
     "helmet": "^8.1.0",
+    "jose": "^6.2.19",
     "knex": "^3.1.0",
     "pg": "^8.16.0",
     "pino": "^9.7.0",
     "pino-http": "^10.5.0",
-    "zod": "^3.25.0"
+    "swagger-ui-express": "^5.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@vitest/coverage-v8": "^3.2.0",
     "supertest": "^7.1.0",
-    "vitest": "^3.2.0"
+    "vitest": "^5.1.2"
   }
 }

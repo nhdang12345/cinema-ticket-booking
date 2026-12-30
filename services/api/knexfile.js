@@ -1,13 +1,21 @@
-// Cấu hình Knex. DATABASE_URL lấy từ biến môi trường.
-const base = {
-  client: 'pg',
-  pool: { min: 2, max: 10 },
-  migrations: { directory: './migrations' },
-  seeds: { directory: './seeds' },
-};
+import { existsSync } from 'node:fs';
+import { loadEnvFile } from 'node:process';
+import { fileURLToPath } from 'node:url';
+import { getDatabaseConfig } from './src/database-config.js';
+
+// CLI local đọc .env ở gốc repo; biến do Docker/CI truyền sẵn được ưu tiên.
+const envPath = fileURLToPath(new URL('../../.env', import.meta.url));
+if (existsSync(envPath)) loadEnvFile(envPath);
 
 export default {
-  development: { ...base, connection: process.env.DATABASE_URL },
-  test: { ...base, connection: process.env.DATABASE_URL_TEST ?? process.env.DATABASE_URL },
-  production: { ...base, connection: process.env.DATABASE_URL },
+  // Chỉ kiểm tra URL của môi trường được dùng, không bắt CI phải có URL dev.
+  get development() {
+    return getDatabaseConfig('development');
+  },
+  get test() {
+    return getDatabaseConfig('test');
+  },
+  get production() {
+    return getDatabaseConfig('production');
+  },
 };

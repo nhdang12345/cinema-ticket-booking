@@ -1,0 +1,7 @@
+# Chỉ dùng khi đo tải:
+#   docker compose -f docker-compose.yml -f docker-compose.perf.yml up -d --build --wait api
+# autocannon gửi hàng chục nghìn request từ một IP, vượt xa hạn mức 1000 request/15 phút.
+services:
+  api:
+    environment:
+      RATE_LIMIT_MAX: 100000000

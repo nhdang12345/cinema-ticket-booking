@@ -1,0 +1,6 @@
+# Giữ LF cho script shell để chạy được trong container Linux (kể cả khi clone trên Windows)
+*.sh text eol=lf
+Dockerfile text eol=lf
+
+# Giữ đúng nội dung LF của đặc tả được sinh tự động khi checkout trên Windows.
+docs/tv2/openapi-b*.json text eol=lf
