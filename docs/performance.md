@@ -15,7 +15,35 @@
 Tổng gần như không đổi và dưới mục tiêu 250 KB. Tách chunk giúp trình duyệt giữ cache
 thư viện khi chỉ code ứng dụng thay đổi.
 
-### Lighthouse trang chủ (PageSpeed Insights, bản production trên Vercel)
+### Lighthouse trang chủ cuối kỳ (PageSpeed Insights, bản production trên Vercel)
+
+Mục tiêu của đề: Performance trên desktop từ 80 trở lên. **Đạt: 100.**
+
+| Chỉ số (trung vị) | Mobile trước | Mobile sau | Desktop trước | Desktop sau |
+|---|---|---|---|---|
+| Performance | 79 | **87** | 95 | **100** |
+| Accessibility | 100 | 100 | 100 | 100 |
+| Best Practices | 96 | 96 | 96 | 96 |
+| SEO | 100 | 100 | 100 | 100 |
+| FCP | 0.9 s | 0.9 s | 0.2 s | 0.2 s |
+| LCP | 3.2 s | 4.1 s | 0.7–0.8 s | 0.8 s |
+| TBT | 0 ms | 0 ms | 0 ms | 0 ms |
+| CLS | **0.286** | **0** | **0.128** | **0** |
+| Speed Index | 1.2 s | 1.0 s | 0.4–0.5 s | 0.3 s |
+
+- Đo ngày 28/12/2026 bằng Lighthouse 13.9.0, với 10 phim có poster thật. Mỗi cột đo 3 lần, riêng
+  "Desktop trước" có 2 lần hợp lệ (một lần PageSpeed báo lỗi `NO_FCP` nên bỏ).
+- Điểm Performance từng lần: Mobile trước 81, 78, 79; Mobile sau 93, 87, 85; Desktop trước 95, 95;
+  Desktop sau 100, 100, 99.
+- Nguyên nhân CLS: khối "Phim sắp chiếu" hiện sớm rồi bị đẩy xuống khi danh sách phim về. Cách sửa:
+  hiện khung chờ có đúng kích thước nội dung.
+- Hạn chế: LCP mobile sau khi sửa dao động 3.3–4.5 s (trước đó 2.9–3.3 s) trong điều kiện giả lập
+  4G chậm, cao hơn mức tốt 2.5 s. Poster lấy ảnh gốc từ máy chủ ngoài, chưa có bản thu nhỏ cho điện
+  thoại. Hướng cải thiện: phục vụ poster nhiều kích thước bằng `srcset`.
+
+### Lighthouse trang chủ trong E10 (07/12/2026)
+
+Số đo khi trang chủ chưa có danh sách phim và poster như hiện nay, giữ lại để so sánh trước và sau E10.
 
 | Chỉ số | Trước (Mobile) | Sau (Mobile) | Sau (Desktop) |
 |---|---|---|---|
@@ -43,7 +71,7 @@ chống N+1, connection pool và `statement_timeout`.
 
 | Phạm vi | Kết quả chính | Tài liệu | Phụ trách |
 |---|---|---|---|
-| Frontend | Chunk `index` 151.44 → 17.20 kB gzip nhờ tách vendor (react, ui, query) để cache lâu dài; Lighthouse 100 ở cả 4 nhóm | file này | TV4 |
+| Frontend | Chunk `index` 151.44 → 17.20 kB gzip nhờ tách vendor (react, ui, query) để cache lâu dài; Lighthouse desktop cuối kỳ: Performance 100 | file này | TV4 |
 | API danh sách (dữ liệu mẫu) | P95 cao nhất 8.50 ms, mục tiêu < 200 ms | [docs/tv2/performance.md](tv2/performance.md) | TV2 |
 | API danh sách (50 000 suất) | P95 cao nhất 24.81 ms; số query không tăng theo pageSize | [docs/tv2/performance.md](tv2/performance.md) | TV2 |
 
@@ -51,8 +79,7 @@ Số đo backend là đo local tuần tự (loopback, không qua proxy Render/Ve
 đồng thời), ngày 11/12/2026. API trạng thái ghế (mục tiêu < 100 ms) không thuộc B7, kết quả
 đo nằm ở mục [Đo tải API (E11)](#đo-tải-api-e11).
 
-Cuối kỳ sẽ đo lại Lighthouse trên production khi đã đủ luồng đặt vé và tổng hợp cả
-hai phần vào báo cáo.
+Lighthouse đã được đo lại trên production ngày 28/12/2026, xem phần đầu tài liệu.
 
 ## Đo tải API (E11)
 

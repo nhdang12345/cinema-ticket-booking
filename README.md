@@ -2,6 +2,16 @@
 
 Web đặt vé xem phim trực tuyến cho chuỗi rạp: SPA React + 3 service Node.js/Express theo kiến trúc hướng dịch vụ (SOA).
 
+## Bản triển khai
+
+| | Địa chỉ |
+| --- | --- |
+| Web | https://cinema-ticket-booking-two.vercel.app |
+| Swagger UI | https://cinema-api-ezfy.onrender.com/api/docs/ |
+| OpenAPI (JSON) | https://cinema-api-ezfy.onrender.com/api/openapi.json |
+
+Web chạy trên Vercel; ba service và PostgreSQL chạy trên Render. Gói miễn phí của Render cho service ngủ khi không có truy cập, nên lần mở đầu tiên có thể mất khoảng một phút. Đăng nhập bằng [tài khoản demo](#tài-khoản-demo).
+
 ## Kiến trúc
 
 | Thành phần | Thư mục | Cổng | Phụ trách chính |
@@ -54,13 +64,26 @@ npm test                  # chạy test toàn bộ
 | Nhân viên rạp | `staff.a@cinema.local` | `Demo@1234` |
 | Khách hàng | `customer@cinema.local` | `Demo@1234` |
 
+## Biến môi trường
+
+Mọi biến và giá trị mẫu cho máy local nằm trong [.env.example](.env.example). Mỗi service kiểm tra biến khi khởi động và dừng ngay nếu thiếu hoặc sai. Không commit `.env`. Biến `VITE_*` được đưa vào bundle phía trình duyệt nên không được chứa bí mật.
+
 ## Thành viên
 
 | | Họ tên | MSSV | GitHub | Phần phụ trách |
 | --- | --- | --- | --- | --- |
-| TV1 | | | | Xác thực, phân quyền, bảo mật |
-| TV2 | | | | Rạp, phim, suất chiếu, CSDL |
-| TV3 | | | | Đặt vé, thanh toán, thông báo, OpenAPI |
-| TV4 | | | | Khung frontend, thống kê, Docker, CI/CD, deploy |
+| TV1 | Nguyễn Tiến Đạt | 24120283 | NguyenDat251220061 | Xác thực, phân quyền, bảo mật |
+| TV2 | Dương Thiên Bảo | 21120202 | dtb-0412 | Rạp, phim, suất chiếu, CSDL |
+| TV3 | Trần Trọng Trí | 20120221 | Notistris | Đặt vé, thanh toán, thông báo, OpenAPI |
+| TV4 | Nguyễn Hải Đăng | 24120277 | nhdang12345 | Khung frontend, thống kê, Docker, CI/CD, deploy |
+
+## Video demo
+
+| | Nội dung | Link |
+| --- | --- | --- |
+| TV1 | Đăng ký, xác thực email, lịch sử vé, quản lý người dùng | https://www.youtube.com/watch?v=QxZwzX_32gg |
+| TV2 | Thiết lập hệ thống, tìm phim, SSR và CSR | https://youtu.be/Fnoq8hpE-UM |
+| TV3 | Đặt vé khách hàng và khách vãng lai, tra cứu, hủy vé | https://youtu.be/gOghBX7Ue3E |
+| TV4 | Vận hành suất chiếu, soát vé, dashboard, Docker, CI/CD | https://youtu.be/0gxShBaOotw?si=OphPwpv3hL4jtkdj |
 
 Quy tắc làm việc: xem [CONTRIBUTING.md](CONTRIBUTING.md).
