@@ -82,7 +82,7 @@ Mọi biến và giá trị mẫu cho máy local nằm trong [.env.example](.env
 | | Nội dung | Link |
 | --- | --- | --- |
 | TV1 | Đăng ký, xác thực email, lịch sử vé, quản lý người dùng | https://www.youtube.com/watch?v=QxZwzX_32gg |
-| TV2 | Thiết lập hệ thống, tìm phim, SSR và CSR | |
+| TV2 | Thiết lập hệ thống, tìm phim, SSR và CSR | https://youtu.be/Fnoq8hpE-UM |
 | TV3 | Đặt vé khách hàng và khách vãng lai, tra cứu, hủy vé | |
 | TV4 | Vận hành suất chiếu, soát vé, dashboard, Docker, CI/CD | https://youtu.be/0gxShBaOotw?si=OphPwpv3hL4jtkdj |
 
